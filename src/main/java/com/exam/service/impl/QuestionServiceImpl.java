@@ -106,6 +106,23 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
         removeById(id);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void reviewQuestion(Long id, Integer reviewStatus) {
+        Question question = getById(id);
+        if (question == null) {
+            throw new BusinessException("题目不存在");
+        }
+        // 仅管理员可审核
+        LoginUser loginUser = SecurityUtil.getLoginUser();
+        boolean isAdmin = loginUser.getRoles() != null && loginUser.getRoles().contains("ADMIN");
+        if (!isAdmin) {
+            throw new BusinessException(Result.CODE_FORBIDDEN, "仅管理员可审核题目");
+        }
+        question.setReviewStatus(reviewStatus);
+        updateById(question);
+    }
+
     /**
      * 校验当前登录用户是否为题目创建者或管理员。
      */

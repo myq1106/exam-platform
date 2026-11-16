@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>学情可视化看板 · 智能学情与在线教学习题评测平台</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --primary: #4f6ef7;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: linear-gradient(135deg, #4f6ef7 0%, #7b5cf0 100%);
+      color: #fff;
+      padding: 20px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { font-size: 20px; margin: 0; font-weight: 600; }
+    header .sub { opacity: .85; font-size: 12px; margin-top: 4px; }
+    .token-box { display: flex; gap: 8px; align-items: center; }
+    .token-box input {
+      width: 320px; padding: 9px 12px; border-radius: 8px; border: none;
+      font-size: 13px; outline: none;
+    }
+    .token-box button {
+      padding: 9px 14px; border: none; border-radius: 8px; background: rgba(255,255,255,.18);
+      color: #fff; cursor: pointer; font-size: 13px; font-weight: 500;
+    }
+    .token-box button:hover { background: rgba(255,255,255,.28); }
+    main { max-width: 1100px; margin: 24px auto; padding: 0 20px; }
+    .controls {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    .field input, .field select {
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 13px; min-width: 140px;
+    }
+    .field button {
+      padding: 9px 18px; border: none; border-radius: 8px; background: var(--primary);
+      color: #fff; font-size: 13px; cursor: pointer; font-weight: 500;
+    }
+    .field button:hover { opacity: .92; }
+    #message { font-size: 13px; color: var(--danger); min-height: 18px; margin-top: 8px; }
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .card .label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .card .value { font-size: 28px; font-weight: 700; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .panel h3 { margin: 0 0 12px; font-size: 15px; }
+    #chart { width: 100%; height: 320px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; }
+    .rank-badge {
+      display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center;
+      border-radius: 50%; background: #eef2ff; color: var(--primary); font-weight: 600;
+    }
+    .muted { color: var(--muted); }
+    @media (max-width: 800px) {
+      .cards { grid-template-columns: repeat(2, 1fr); }
+      .grid2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>学情可视化看板</h1>
+      <div class="sub">智能学情与在线教学习题评测平台 · 消费 /statistics 接口</div>
+    </div>
+    <div class="token-box">
+      <input id="token" type="password" placeholder="粘贴 JWT Token（登录后获取）" />
+      <button onclick="saveToken()">保存</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="controls">
+      <div class="field">
+        <label>数据类型</label>
+        <select id="mode" onchange="onModeChange()">
+          <option value="paper">试卷统计</option>
+          <option value="ranking">试卷排名</option>
+          <option value="class">班级统计</option>
+          <option value="student">学生报告</option>
+        </select>
+      </div>
+      <div class="field">
+        <label id="idLabel">试卷 ID</label>
+        <input id="targetId" type="number" value="1" />
+      </div>
+      <div class="field">
+        <button onclick="load()">查询</button>
+      </div>
+    </div>
+    <div id="message"></div>
+
+    <div class="cards" id="cards"></div>
+    <div class="grid2" id="panels" style="display:none;"></div>
+  </main>
+
+  <script>
+    const API = '';
+    let chart = null;
+
+    function token() {
+      return localStorage.getItem('exam_token') || document.getElementById('token').value || '';
+    }
+    function saveToken() {
+      localStorage.setItem('exam_token', document.getElementById('token').value.trim());
+      showMsg('Token 已保存');
+    }
+    function showMsg(m) { document.getElementById('message').textContent = m || ''; }
+
+    function onModeChange() {
+      const mode = document.getElementById('mode').value;
+      const label = { paper: '试卷 ID', ranking: '试卷 ID', class: '班级 ID', student: '学生 ID' }[mode];
+      document.getElementById('idLabel').textContent = label;
+    }
+
+    async function load() {
+      showMsg('');
+      const mode = document.getElementById('mode').value;
+      const id = document.getElementById('targetId').value.trim();
+      if (!id) { showMsg('请输入 ID'); return; }
+      const path = {
+        paper: `/statistics/paper/${id}`,
+        ranking: `/statistics/paper/${id}/ranking`,
+        class: `/statistics/class/${id}`,
+        student: `/statistics/student/${id}`
+      }[mode];
+      try {
+        const res = await fetch(API + path, { headers: { 'Authorization': 'Bearer ' + token() } });
+        const body = await res.json();
+        if (body.code !== 200) { showMsg(body.message || '请求失败'); clearPanels(); return; }
+        render(mode, body.data);
+      } catch (e) {
+        showMsg('请求出错：' + e.message + '（请确认服务已启动、Token 有效）');
+      }
+    }
+
+    function render(mode, d) {
+      document.getElementById('panels').style.display = 'grid';
+      if (mode === 'paper') renderPaper(d);
+      else if (mode === 'ranking') renderRanking(d);
+      else if (mode === 'class') renderClass(d);
+      else if (mode === 'student') renderStudent(d);
+    }
+
+    function kpi(label, value, color) {
+      return `<div class="card"><div class="label">${label}</div><div class="value" style="color:${color || 'var(--text)'}">${value ?? '-'}</div></div>`;
+    }
+    function renderCards(cards) { document.getElementById('cards').innerHTML = cards.join(''); }
+
+    function distributionChart(data) {
+      const dist = data.scoreDistribution || {};
+      const keys = Object.keys(dist);
+      const values = keys.map(k => dist[k]);
+      return `<div class="panel"><h3>分数段分布</h3><div id="chart"></div></div>`;
+    }
+
+    function drawBar(dist) {
+      const keys = Object.keys(dist || {});
+      const values = keys.map(k => dist[k]);
+      if (!chart) chart = echarts.init(document.getElementById('chart'));
+      chart.setOption({
+        color: ['#4f6ef7'],
+        grid: { left: 40, right: 20, top: 30, bottom: 30 },
+        xAxis: { type: 'category', data: keys, axisLine: { lineStyle: { color: '#e5e7eb' } } },
+        yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#f0f2f7' } } },
+        series: [{ type: 'bar', data: values, barWidth: 46, itemStyle: { borderRadius: [6, 6, 0, 0] } }],
+        tooltip: { trigger: 'axis' }
+      });
+    }
+
+    function renderPaper(d) {
+      renderCards([
+        kpi('平均分', d.avgScore, 'var(--primary)'),
+        kpi('最高分', d.maxScore, 'var(--ok)'),
+        kpi('最低分', d.minScore, 'var(--warn)'),
+        kpi('及格率', d.passRate + '%', 'var(--danger)'),
+        kpi('应考人数', d.studentCount),
+        kpi('已交卷', d.submittedCount),
+        kpi('已批阅', d.gradedCount),
+        kpi('试卷总分', d.totalScore)
+      ]);
+      document.getElementById('panels').innerHTML = distributionChart(d);
+      drawBar(d.scoreDistribution);
+    }
+
+    function renderRanking(list) {
+      renderCards([kpi('已批阅人数', list.length, 'var(--primary)')]);
+      const rows = (list || []).map((r, i) =>
+        `<tr><td><span class="rank-badge">${i + 1}</span></td><td>${r.studentName || '-'}</td>
+         <td class="muted">${r.studentUsername || ''}</td><td>${r.totalScore}</td>
+         <td>${r.objectiveScore ?? 0}</td><td>${r.subjectiveScore ?? 0}</td></tr>`).join('');
+      document.getElementById('panels').innerHTML = `
+        <div class="panel" style="grid-column:1/-1">
+          <h3>成绩排名</h3>
+          <table><thead><tr><th>名次</th><th>姓名</th><th>账号</th><th>总分</th><th>客观</th><th>主观</th></tr></thead>
+          <tbody>${rows || ''}</tbody></table>
+        </div>`;
+    }
+
+    function renderClass(d) {
+      renderCards([
+        kpi('班级', d.className),
+        kpi('学生数', d.studentCount, 'var(--primary)'),
+        kpi('试卷数', d.paperCount),
+        kpi('平均分', d.avgScore, 'var(--ok)'),
+        kpi('及格率', d.passRate + '%', 'var(--danger)')
+      ]);
+      const papers = (d.papers || []).map(p =>
+        `<tr><td>${p.paperName}</td><td>${p.avgScore}</td><td>${p.maxScore}</td><td>${p.minScore}</td>
+         <td>${p.submittedCount}</td><td>${p.passRate}%</td></tr>`).join('');
+      document.getElementById('panels').innerHTML = distributionChart(d) + `
+        <div class="panel"><h3>各试卷统计</h3>
+          <table><thead><tr><th>试卷</th><th>平均分</th><th>最高</th><th>最低</th><th>交卷</th><th>及格率</th></tr></thead>
+          <tbody>${papers || ''}</tbody></table>
+        </div>`;
+      drawBar(d.scoreDistribution);
+    }
+
+    function renderStudent(d) {
+      renderCards([
+        kpi('学生', d.studentName),
+        kpi('答题次数', d.attemptCount, 'var(--primary)'),
+        kpi('参与试卷', d.paperCount),
+        kpi('平均分', d.avgScore, 'var(--ok)'),
+        kpi('及格率', d.passRate + '%', 'var(--danger)')
+      ]);
+      const mastery = (d.knowledgeMastery || []).map(m =>
+        `<tr><td>${m.knowledgeName || '未分类'}</td><td>${m.correctCount}/${m.totalCount}</td>
+         <td>${m.masteryRate}%</td>
+         <td><div style="height:8px;background:#eef2ff;border-radius:4px"><div style="height:8px;width:${m.masteryRate}%;background:#4f6ef7;border-radius:4px"></div></div></td></tr>`).join('');
+      document.getElementById('panels').innerHTML = `
+        <div class="panel" style="grid-column:1/-1">
+          <h3>知识点掌握度</h3>
+          <table><thead><tr><th>知识点</th><th>正确/总数</th><th>掌握度</th><th style="width:40%"></th></tr></thead>
+          <tbody>${mastery || ''}</tbody></table>
+        </div>`;
+    }
+
+    function clearPanels() {
+      document.getElementById('cards').innerHTML = '';
+      document.getElementById('panels').innerHTML = '';
+      document.getElementById('panels').style.display = 'none';
+    }
+
+    document.getElementById('token').value = localStorage.getItem('exam_token') || '';
+    onModeChange();
+  </script>
+</body>
+</html>

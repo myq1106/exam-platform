@@ -3,6 +3,7 @@ package com.exam.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.exam.dto.req.QuestionCreateReq;
 import com.exam.dto.req.QuestionPageReq;
+import com.exam.dto.req.QuestionReviewReq;
 import com.exam.dto.req.QuestionUpdateReq;
 import com.exam.service.QuestionService;
 import com.exam.util.Result;
@@ -84,6 +85,17 @@ public class QuestionController {
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         questionService.deleteQuestion(id);
+        return Result.success();
+    }
+
+    /**
+     * 审核题目（仅管理员）。
+     */
+    @Operation(summary = "审核题目")
+    @PreAuthorize("hasRole('ADMIN')")
+    @PutMapping("/{id}/review")
+    public Result<Void> review(@PathVariable Long id, @Validated @RequestBody QuestionReviewReq req) {
+        questionService.reviewQuestion(id, req.getReviewStatus());
         return Result.success();
     }
 }

@@ -39,4 +39,9 @@ public interface QuestionService extends IService<Question> {
      * 删除题目（仅创建者或管理员）。
      */
     void deleteQuestion(Long id);
+
+    /**
+     * 审核题目（仅管理员），通过/驳回。
+     */
+    void reviewQuestion(Long id, Integer reviewStatus);
 }

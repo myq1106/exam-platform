@@ -39,7 +39,9 @@ public class SecurityConfig {
     private static final String[] WHITE_LIST = {
             "/auth/login",
             "/doc.html", "/webjars/**", "/v3/api-docs/**",
-            "/swagger-ui/**", "/swagger-ui.html", "/swagger-resources/**", "/favicon.ico"
+            "/swagger-ui/**", "/swagger-ui.html", "/swagger-resources/**", "/favicon.ico",
+            // 学情可视化看板（静态页面，页面内自行携带 token 调用接口）
+            "/", "/index.html", "/dashboard.html", "/dashboard/**"
     };
 
     @Bean

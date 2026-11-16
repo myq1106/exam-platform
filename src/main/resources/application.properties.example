@@ -18,8 +18,8 @@ mybatis-plus.configuration.log-impl=org.apache.ibatis.logging.stdout.StdOutImpl
 mybatis-plus.global-config.db-config.id-type=auto
 
 # ============ JWT ============
-# secret 长度必须 >= 32 字节（HS256 要求），生产环境请务必修改
-jwt.secret=${JWT_SECRET:change_me_in_production}
+# secret 长度必须 >= 32 字节（HS256 要求），生产环境请务必通过环境变量覆盖
+jwt.secret=${JWT_SECRET:exam-platform-dev-jwt-secret-key-please-change-in-production-0123456789}
 # token 有效期（秒），默认 24 小时
 jwt.expiration=86400
 jwt.header=Authorization
@@ -30,3 +30,18 @@ knife4j.enable=true
 springdoc.api-docs.enabled=true
 springdoc.swagger-ui.enabled=true
 springdoc.swagger-ui.path=/swagger-ui.html
+
+# ============ Redis（可选） ============
+# 学情统计缓存，默认关闭；开启后需保证 Redis 可用，并在下方配置连接信息
+exam.redis.enabled=false
+spring.data.redis.host=${REDIS_HOST:localhost}
+spring.data.redis.port=${REDIS_PORT:6379}
+spring.data.redis.password=${REDIS_PASSWORD:}
+spring.data.redis.timeout=3s
+
+# ============ AI 推荐服务（可选） ============
+# 开启后调用 ai-service 的个性化推荐接口；不可用或未开启时自动降级为本地抽题
+exam.ai.enabled=false
+exam.ai.base-url=${AI_BASE_URL:http://localhost:8001}
+exam.ai.connect-timeout=2000
+exam.ai.read-timeout=3000

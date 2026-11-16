@@ -1,0 +1,358 @@
+package com.exam.service.impl;
+
+import cn.hutool.core.bean.BeanUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.exam.dto.LoginUser;
+import com.exam.dto.req.AnswerSubmitReq;
+import com.exam.dto.req.GradeReq;
+import com.exam.entity.ClassStudent;
+import com.exam.entity.ExamAnswer;
+import com.exam.entity.ExamRecord;
+import com.exam.entity.Paper;
+import com.exam.entity.SysUser;
+import com.exam.event.ExamEventPublisher;
+import com.exam.exception.BusinessException;
+import com.exam.mapper.ClassStudentMapper;
+import com.exam.mapper.ExamAnswerMapper;
+import com.exam.mapper.ExamRecordMapper;
+import com.exam.mapper.PaperQuestionMapper;
+import com.exam.service.ExamAnswerService;
+import com.exam.service.ExamRecordService;
+import com.exam.service.PaperService;
+import com.exam.service.SysUserService;
+import com.exam.util.ObjectiveJudge;
+import com.exam.util.Result;
+import com.exam.util.SecurityUtil;
+import com.exam.vo.AnswerDetailVO;
+import com.exam.vo.AnswerQuestionVO;
+import com.exam.vo.AnswerRecordVO;
+import com.exam.vo.PaperQuestionVO;
+import com.exam.vo.WrongQuestionVO;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * 答题记录 Service 实现：负责交卷、客观题自动判分、主观题批阅与成绩查询。
+ *
+ * @author exam
+ */
+@Service
+@RequiredArgsConstructor
+public class ExamRecordServiceImpl extends ServiceImpl<ExamRecordMapper, ExamRecord> implements ExamRecordService {
+
+    private final ExamAnswerService examAnswerService;
+    private final ExamAnswerMapper examAnswerMapper;
+    private final ExamRecordMapper examRecordMapper;
+    private final PaperQuestionMapper paperQuestionMapper;
+    private final ClassStudentMapper classStudentMapper;
+    private final PaperService paperService;
+    private final SysUserService sysUserService;
+    private final ExamEventPublisher examEventPublisher;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AnswerRecordVO submitPaper(AnswerSubmitReq req) {
+        Long studentId = SecurityUtil.getCurrentUserId();
+        Paper paper = paperService.getById(req.getPaperId());
+        if (paper == null) {
+            throw new BusinessException("试卷不存在");
+        }
+        if (!Integer.valueOf(1).equals(paper.getStatus())) {
+            throw new BusinessException("试卷未发布");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (paper.getStartTime() != null && now.isBefore(paper.getStartTime())) {
+            throw new BusinessException("试卷尚未开放");
+        }
+        if (paper.getEndTime() != null && now.isAfter(paper.getEndTime())) {
+            throw new BusinessException("试卷已截止");
+        }
+        if (!isStudentInClass(studentId, paper.getClassId())) {
+            throw new BusinessException(Result.CODE_FORBIDDEN, "你不是该班级学生，无法作答");
+        }
+        if (!Integer.valueOf(1).equals(paper.getAllowRetake())) {
+            long submitted = count(new LambdaQueryWrapper<ExamRecord>()
+                    .eq(ExamRecord::getPaperId, paper.getId())
+                    .eq(ExamRecord::getStudentId, studentId));
+            if (submitted > 0) {
+                throw new BusinessException("该试卷不允许重考");
+            }
+        }
+
+        List<PaperQuestionVO> paperQuestions = paperQuestionMapper.selectQuestionsByPaperId(paper.getId());
+        if (paperQuestions.isEmpty()) {
+            throw new BusinessException("试卷暂无题目");
+        }
+        Map<Long, String> answerMap = req.getAnswers().stream()
+                .collect(Collectors.toMap(AnswerSubmitReq.AnswerItem::getQuestionId,
+                        AnswerSubmitReq.AnswerItem::getAnswer, (a, b) -> a));
+
+        ExamRecord record = new ExamRecord();
+        record.setPaperId(paper.getId());
+        record.setStudentId(studentId);
+        record.setObjectiveScore(BigDecimal.ZERO);
+        record.setSubjectiveScore(BigDecimal.ZERO);
+        record.setTotalScore(BigDecimal.ZERO);
+        record.setSubmitTime(now);
+        save(record);
+
+        BigDecimal objectiveScore = BigDecimal.ZERO;
+        boolean hasSubjective = false;
+        List<ExamAnswer> answers = new ArrayList<>();
+        for (PaperQuestionVO pq : paperQuestions) {
+            String studentAnswer = answerMap.getOrDefault(pq.getQuestionId(), "");
+            ExamAnswer answer = new ExamAnswer();
+            answer.setRecordId(record.getId());
+            answer.setPaperId(paper.getId());
+            answer.setQuestionId(pq.getQuestionId());
+            answer.setQuestionType(pq.getQuestionType());
+            answer.setAnswer(studentAnswer);
+            answer.setStandardAnswer(pq.getStandardAnswer());
+            answer.setFullScore(nvl(pq.getScore()));
+            answer.setSortOrder(pq.getSortOrder());
+
+            if (pq.getQuestionType() != null && pq.getQuestionType() == ObjectiveJudge.TYPE_SUBJECTIVE) {
+                answer.setStatus(0);
+                answer.setScore(BigDecimal.ZERO);
+                hasSubjective = true;
+            } else {
+                boolean correct = ObjectiveJudge.isCorrect(pq.getQuestionType(), pq.getStandardAnswer(), studentAnswer);
+                BigDecimal awarded = correct ? nvl(pq.getScore()) : BigDecimal.ZERO;
+                answer.setStatus(1);
+                answer.setIsCorrect(correct ? 1 : 0);
+                answer.setScore(awarded);
+                objectiveScore = objectiveScore.add(awarded);
+            }
+            answers.add(answer);
+        }
+        examAnswerService.saveBatch(answers);
+
+        record.setObjectiveScore(objectiveScore);
+        record.setTotalScore(objectiveScore);
+        if (hasSubjective) {
+            record.setStatus(0);
+        } else {
+            record.setStatus(1);
+            record.setGradedTime(now);
+        }
+        updateById(record);
+
+        examEventPublisher.publishSubmitted(record.getId(), paper.getId(), studentId, objectiveScore);
+
+        return toRecordVO(record, paper.getPaperName());
+    }
+
+    @Override
+    public Page<AnswerRecordVO> pageMyRecords(long pageNum, long pageSize) {
+        Long studentId = SecurityUtil.getCurrentUserId();
+        Page<ExamRecord> page = page(new Page<>(pageNum, pageSize),
+                new LambdaQueryWrapper<ExamRecord>()
+                        .eq(ExamRecord::getStudentId, studentId)
+                        .orderByDesc(ExamRecord::getSubmitTime));
+        List<Long> paperIds = page.getRecords().stream().map(ExamRecord::getPaperId).distinct().toList();
+        Map<Long, String> paperNames = paperService.listByIds(paperIds).stream()
+                .collect(Collectors.toMap(Paper::getId, Paper::getPaperName, (a, b) -> a));
+
+        Page<AnswerRecordVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        voPage.setRecords(page.getRecords().stream()
+                .map(r -> toRecordVO(r, paperNames.get(r.getPaperId())))
+                .toList());
+        return voPage;
+    }
+
+    @Override
+    public AnswerDetailVO getMyRecordDetail(Long recordId) {
+        ExamRecord record = getById(recordId);
+        if (record == null) {
+            throw new BusinessException("答题记录不存在");
+        }
+        if (!SecurityUtil.getCurrentUserId().equals(record.getStudentId())) {
+            throw new BusinessException(Result.CODE_FORBIDDEN, "只能查看自己的答题记录");
+        }
+        return buildDetail(record, false);
+    }
+
+    @Override
+    public List<AnswerRecordVO> listPaperRecords(Long paperId) {
+        checkPaperOwner(paperId);
+        return examRecordMapper.selectRecordsByPaperId(paperId);
+    }
+
+    @Override
+    public AnswerDetailVO getRecordDetailForGrade(Long recordId) {
+        ExamRecord record = getById(recordId);
+        if (record == null) {
+            throw new BusinessException("答题记录不存在");
+        }
+        checkPaperOwner(record.getPaperId());
+        return buildDetail(record, true);
+    }
+
+    @Override
+    public List<WrongQuestionVO> listWrongQuestions() {
+        Long studentId = SecurityUtil.getCurrentUserId();
+        return examAnswerMapper.selectWrongQuestionsByStudentId(studentId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void gradeSubjective(Long recordId, GradeReq req) {
+        ExamRecord record = getById(recordId);
+        if (record == null) {
+            throw new BusinessException("答题记录不存在");
+        }
+        checkPaperOwner(record.getPaperId());
+        if (Integer.valueOf(1).equals(record.getStatus())) {
+            throw new BusinessException("该答题记录已批阅完成");
+        }
+
+        List<Long> answerIds = req.getItems().stream().map(GradeReq.GradeItem::getAnswerId).toList();
+        if (answerIds.size() != new HashSet<>(answerIds).size()) {
+            throw new BusinessException("批阅列表存在重复的作答明细");
+        }
+        List<ExamAnswer> answers = examAnswerService.listByIds(answerIds);
+        if (answers.size() != answerIds.size()) {
+            throw new BusinessException("存在无效的作答明细");
+        }
+        Map<Long, BigDecimal> scoreMap = req.getItems().stream()
+                .collect(Collectors.toMap(GradeReq.GradeItem::getAnswerId, GradeReq.GradeItem::getScore, (a, b) -> a));
+
+        for (ExamAnswer answer : answers) {
+            if (!recordId.equals(answer.getRecordId())) {
+                throw new BusinessException("作答明细不属于该答题记录");
+            }
+            if (answer.getQuestionType() == null || answer.getQuestionType() != ObjectiveJudge.TYPE_SUBJECTIVE) {
+                throw new BusinessException("仅主观题需要人工批阅");
+            }
+            BigDecimal score = scoreMap.get(answer.getId());
+            if (score.compareTo(BigDecimal.ZERO) < 0) {
+                throw new BusinessException("得分不能小于 0");
+            }
+            if (score.compareTo(nvl(answer.getFullScore())) > 0) {
+                throw new BusinessException("得分不能超过该题满分");
+            }
+            answer.setScore(score);
+            answer.setStatus(1);
+            answer.setIsCorrect(null);
+        }
+        examAnswerService.updateBatchById(answers);
+
+        recomputeRecordScore(record);
+    }
+
+    /**
+     * 重算答题记录总分并流转状态：主观题全部批阅完成后置为已完成。
+     */
+    private void recomputeRecordScore(ExamRecord record) {
+        List<ExamAnswer> allAnswers = examAnswerService.list(new LambdaQueryWrapper<ExamAnswer>()
+                .eq(ExamAnswer::getRecordId, record.getId()));
+        BigDecimal objective = BigDecimal.ZERO;
+        BigDecimal subjective = BigDecimal.ZERO;
+        boolean allGraded = true;
+        for (ExamAnswer answer : allAnswers) {
+            if (answer.getQuestionType() != null && answer.getQuestionType() == ObjectiveJudge.TYPE_SUBJECTIVE) {
+                if (answer.getStatus() != null && answer.getStatus() == 1) {
+                    subjective = subjective.add(nvl(answer.getScore()));
+                } else {
+                    allGraded = false;
+                }
+            } else {
+                objective = objective.add(nvl(answer.getScore()));
+            }
+        }
+        record.setObjectiveScore(objective);
+        record.setSubjectiveScore(subjective);
+        record.setTotalScore(objective.add(subjective));
+        if (allGraded) {
+            record.setStatus(1);
+            record.setGradedTime(LocalDateTime.now());
+        }
+        updateById(record);
+
+        if (allGraded) {
+            examEventPublisher.publishGraded(record.getId(), record.getPaperId(), record.getStudentId(),
+                    record.getTotalScore());
+        }
+    }
+
+    /**
+     * 组装答题记录详情。
+     *
+     * @param record             答题记录
+     * @param showStandardAnswer true 展示全部参考答案（教师批阅）；false 学生视角脱敏
+     */
+    private AnswerDetailVO buildDetail(ExamRecord record, boolean showStandardAnswer) {
+        AnswerDetailVO vo = new AnswerDetailVO();
+        BeanUtil.copyProperties(record, vo);
+
+        Paper paper = paperService.getById(record.getPaperId());
+        if (paper != null) {
+            vo.setPaperName(paper.getPaperName());
+        }
+        SysUser student = sysUserService.getById(record.getStudentId());
+        if (student != null) {
+            vo.setStudentName(student.getRealName());
+            vo.setStudentUsername(student.getUsername());
+        }
+
+        List<AnswerQuestionVO> questions = examAnswerMapper.selectAnswersByRecordId(record.getId());
+        if (!showStandardAnswer) {
+            questions.forEach(q -> {
+                if (q.getStatus() == null || q.getStatus() == 0) {
+                    q.setStandardAnswer(null);
+                }
+            });
+        }
+        vo.setQuestions(questions);
+        return vo;
+    }
+
+    /**
+     * 校验当前登录教师（或管理员）是否为试卷的创建者。
+     */
+    private void checkPaperOwner(Long paperId) {
+        Paper paper = paperService.getById(paperId);
+        if (paper == null) {
+            throw new BusinessException("试卷不存在");
+        }
+        LoginUser loginUser = SecurityUtil.getLoginUser();
+        boolean isAdmin = loginUser.getRoles() != null && loginUser.getRoles().contains("ADMIN");
+        if (!loginUser.getUserId().equals(paper.getTeacherId()) && !isAdmin) {
+            throw new BusinessException(Result.CODE_FORBIDDEN, "只能查看自己试卷的作答记录");
+        }
+    }
+
+    /**
+     * 校验学生是否在指定班级中。
+     */
+    private boolean isStudentInClass(Long studentId, Long classId) {
+        return classStudentMapper.selectCount(new LambdaQueryWrapper<ClassStudent>()
+                .eq(ClassStudent::getClassId, classId)
+                .eq(ClassStudent::getStudentId, studentId)) > 0;
+    }
+
+    /**
+     * entity -> vo，补充试卷名称。
+     */
+    private AnswerRecordVO toRecordVO(ExamRecord record, String paperName) {
+        AnswerRecordVO vo = new AnswerRecordVO();
+        BeanUtil.copyProperties(record, vo);
+        vo.setPaperName(paperName);
+        return vo;
+    }
+
+    private BigDecimal nvl(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+}
