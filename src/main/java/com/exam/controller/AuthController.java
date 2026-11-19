@@ -1,9 +1,16 @@
 package com.exam.controller;
 
+import com.exam.dto.req.AuthCodeSendReq;
+import com.exam.dto.req.CodeLoginReq;
 import com.exam.dto.req.LoginReq;
+import com.exam.dto.req.PasswordForgotReq;
+import com.exam.dto.req.RegisterReq;
 import com.exam.dto.resp.LoginResp;
 import com.exam.service.AuthService;
+import com.exam.service.CaptchaService;
 import com.exam.util.Result;
+import com.exam.vo.CaptchaVO;
+import com.exam.vo.CodeSendVO;
 import com.exam.vo.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,6 +34,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final CaptchaService captchaService;
+
+    /**
+     * 获取图形验证码。
+     */
+    @Operation(summary = "获取图形验证码")
+    @GetMapping("/captcha")
+    public Result<CaptchaVO> captcha() {
+        return Result.success(captchaService.generate());
+    }
 
     /**
      * 用户登录，返回 JWT token。
@@ -35,6 +52,44 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginResp> login(@Validated @RequestBody LoginReq req) {
         return Result.success(authService.login(req));
+    }
+
+    /**
+     * 手机号/邮箱验证码登录。
+     */
+    @Operation(summary = "验证码登录")
+    @PostMapping("/login/code")
+    public Result<LoginResp> loginByCode(@Validated @RequestBody CodeLoginReq req) {
+        return Result.success(authService.loginByCode(req));
+    }
+
+    /**
+     * 发送手机/邮箱验证码。
+     */
+    @Operation(summary = "发送验证码")
+    @PostMapping("/code/send")
+    public Result<CodeSendVO> sendCode(@Validated @RequestBody AuthCodeSendReq req) {
+        return Result.success(authService.sendCode(req));
+    }
+
+    /**
+     * 教师/学生注册。
+     */
+    @Operation(summary = "教师/学生注册")
+    @PostMapping("/register")
+    public Result<Void> register(@Validated @RequestBody RegisterReq req) {
+        authService.register(req);
+        return Result.success();
+    }
+
+    /**
+     * 忘记密码：验证码校验通过后重置。
+     */
+    @Operation(summary = "忘记密码")
+    @PostMapping("/reset-password")
+    public Result<Void> resetPassword(@Validated @RequestBody PasswordForgotReq req) {
+        authService.resetPassword(req);
+        return Result.success();
     }
 
     /**

@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -36,5 +37,9 @@ public class GradeReq {
         @NotNull(message = "得分不能为空")
         @DecimalMin(value = "0", message = "得分不能小于 0")
         private BigDecimal score;
+
+        /** 批阅评语（可选） */
+        @Size(max = 512, message = "评语不能超过 512 字")
+        private String comment;
     }
 }

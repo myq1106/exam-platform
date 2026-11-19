@@ -5,10 +5,14 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.exam.dto.req.PasswordResetReq;
+import com.exam.dto.req.UserRoleReq;
 import com.exam.dto.req.UserSaveReq;
+import com.exam.dto.req.UserUpdateReq;
 import com.exam.entity.SysUser;
 import com.exam.entity.SysUserRole;
 import com.exam.exception.BusinessException;
+import com.exam.mapper.SysRoleMapper;
 import com.exam.service.SysUserRoleService;
 import com.exam.service.SysUserService;
 import com.exam.util.Result;
@@ -23,6 +27,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -43,6 +48,7 @@ public class SysUserController {
 
     private final SysUserService sysUserService;
     private final SysUserRoleService sysUserRoleService;
+    private final SysRoleMapper sysRoleMapper;
     private final PasswordEncoder passwordEncoder;
 
     /**
@@ -111,12 +117,94 @@ public class SysUserController {
     }
 
     /**
+     * 修改用户基础信息。
+     */
+    @Operation(summary = "修改用户信息")
+    @PreAuthorize("hasRole('ADMIN')")
+    @PutMapping("/update")
+    public Result<Void> update(@Validated @RequestBody UserUpdateReq req) {
+        SysUser user = sysUserService.getById(req.getId());
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        if (StrUtil.isNotBlank(req.getRealName())) {
+            user.setRealName(req.getRealName());
+        }
+        user.setPhone(req.getPhone());
+        user.setEmail(req.getEmail());
+        if (req.getStatus() != null) {
+            user.setStatus(req.getStatus());
+        }
+        sysUserService.updateById(user);
+        return Result.success();
+    }
+
+    /**
+     * 重置用户密码。
+     */
+    @Operation(summary = "重置用户密码")
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{id}/reset-password")
+    public Result<Void> resetPassword(@PathVariable Long id, @Validated @RequestBody PasswordResetReq req) {
+        SysUser user = sysUserService.getById(id);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        user.setPassword(passwordEncoder.encode(req.getPassword()));
+        sysUserService.updateById(user);
+        return Result.success();
+    }
+
+    /**
+     * 启用 / 禁用用户。
+     */
+    @Operation(summary = "启用或禁用用户")
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{id}/status")
+    public Result<Void> updateStatus(@PathVariable Long id, @RequestParam Integer status) {
+        if (status == null || (status != 0 && status != 1)) {
+            throw new BusinessException("状态取值只能为 0/1");
+        }
+        SysUser user = sysUserService.getById(id);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        user.setStatus(status);
+        sysUserService.updateById(user);
+        return Result.success();
+    }
+
+    /**
+     * 重新分配用户角色。
+     */
+    @Operation(summary = "分配用户角色")
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{id}/roles")
+    public Result<Void> assignRoles(@PathVariable Long id, @RequestBody UserRoleReq req) {
+        if (sysUserService.getById(id) == null) {
+            throw new BusinessException("用户不存在");
+        }
+        sysUserRoleService.remove(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, id));
+        if (CollUtil.isNotEmpty(req.getRoleIds())) {
+            List<SysUserRole> userRoles = req.getRoleIds().stream().distinct().map(roleId -> {
+                SysUserRole ur = new SysUserRole();
+                ur.setUserId(id);
+                ur.setRoleId(roleId);
+                return ur;
+            }).toList();
+            sysUserRoleService.saveBatch(userRoles);
+        }
+        return Result.success();
+    }
+
+    /**
      * 删除用户。
      */
     @Operation(summary = "删除用户")
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
+        sysUserRoleService.remove(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, id));
         sysUserService.removeById(id);
         return Result.success();
     }
@@ -127,6 +215,7 @@ public class SysUserController {
     private UserVO toVO(SysUser user) {
         UserVO vo = new UserVO();
         BeanUtil.copyProperties(user, vo);
+        vo.setRoles(sysRoleMapper.selectRoleKeysByUserId(user.getId()));
         return vo;
     }
 }

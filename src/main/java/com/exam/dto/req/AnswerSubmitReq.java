@@ -1,7 +1,6 @@
 package com.exam.dto.req;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -35,8 +34,7 @@ public class AnswerSubmitReq {
         @NotNull(message = "题目 id 不能为空")
         private Long questionId;
 
-        /** 作答内容：单选为选项 key（如 A），多选为 "A,C"，简答为文本 */
-        @NotBlank(message = "作答内容不能为空")
+        /** 作答内容：单选为选项 key（如 A），多选为 "A,C"，简答为文本；允许为空表示未作答 */
         private String answer;
     }
 }

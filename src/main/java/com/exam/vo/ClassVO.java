@@ -22,6 +22,12 @@ public class ClassVO implements Serializable {
     /** 任课教师 id */
     private Long teacherId;
 
+    /** 任课教师姓名 */
+    private String teacherName;
+
+    /** 学生人数 */
+    private Long studentCount;
+
     /** 班级描述 */
     private String description;
 

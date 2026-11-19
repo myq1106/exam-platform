@@ -14,5 +14,7 @@ public record AiQuestion(
         @JsonProperty("question_type") Integer questionType,
         @JsonProperty("difficulty") Integer difficulty,
         @JsonProperty("knowledge_id") Long knowledgeId,
+        @JsonProperty("knowledge_name") String knowledgeName,
+        @JsonProperty("title") String title,
         @JsonProperty("score") BigDecimal score) {
 }

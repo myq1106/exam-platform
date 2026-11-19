@@ -19,6 +19,9 @@ export const PAPER_TYPE_MAP = { 1: '练习', 2: '考试' }
 export const PAPER_STATUS_MAP = { 0: '未发布', 1: '已发布' }
 export const RECORD_STATUS_MAP = { 0: '待批阅', 1: '已完成' }
 
+export const NOTIFICATION_TYPE_MAP = { 1: '考试发布', 2: '成绩出炉', 3: '系统消息' }
+export const NOTIFICATION_TYPE_TAG = { 1: 'primary', 2: 'success', 3: 'info' }
+
 export const ROLES = [
   { id: 1, name: '管理员' },
   { id: 2, name: '教师' },

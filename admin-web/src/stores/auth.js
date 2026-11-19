@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { loginApi } from '@/api'
+import { loginApi, loginByCodeApi } from '@/api'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -13,12 +13,20 @@ export const useAuthStore = defineStore('auth', {
     isStudent: (state) => (state.user?.roles || []).includes('STUDENT')
   },
   actions: {
-    async login(payload) {
-      const data = await loginApi(payload)
+    applySession(data) {
       this.token = data.token
       this.user = data.user
       localStorage.setItem('token', data.token)
       localStorage.setItem('user', JSON.stringify(data.user))
+    },
+    async login(payload) {
+      const data = await loginApi(payload)
+      this.applySession(data)
+      return data
+    },
+    async loginByCode(payload) {
+      const data = await loginByCodeApi(payload)
+      this.applySession(data)
       return data
     },
     logout() {

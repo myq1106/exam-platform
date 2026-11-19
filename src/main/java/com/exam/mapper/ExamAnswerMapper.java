@@ -25,7 +25,7 @@ public interface ExamAnswerMapper extends BaseMapper<ExamAnswer> {
      */
     @Select("SELECT ea.id, ea.question_id AS questionId, ea.question_type AS questionType, " +
             "ea.answer, ea.standard_answer AS standardAnswer, ea.full_score AS fullScore, " +
-            "ea.score, ea.is_correct AS isCorrect, ea.status, ea.sort_order AS sortOrder, " +
+            "ea.score, ea.is_correct AS isCorrect, ea.status, ea.comment, ea.sort_order AS sortOrder, " +
             "q.title, q.options " +
             "FROM exam_answer ea " +
             "LEFT JOIN question q ON ea.question_id = q.id " +

@@ -1,16 +1,22 @@
 package com.exam.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.exam.ai.AiRecommendClient;
+import com.exam.ai.dto.AiKnowledgeMastery;
+import com.exam.ai.dto.AiLearningReportReq;
+import com.exam.ai.dto.AiLearningReportResp;
 import com.exam.cache.StatisticsCache;
 import com.exam.dto.LoginUser;
 import com.exam.entity.ClassInfo;
 import com.exam.entity.ClassStudent;
 import com.exam.entity.ExamRecord;
 import com.exam.entity.Paper;
+import com.exam.entity.PaperClass;
 import com.exam.entity.SysUser;
 import com.exam.exception.BusinessException;
 import com.exam.mapper.ClassStudentMapper;
 import com.exam.mapper.ExamAnswerMapper;
+import com.exam.mapper.PaperClassMapper;
 import com.exam.service.ClassInfoService;
 import com.exam.service.ExamRecordService;
 import com.exam.service.PaperService;
@@ -23,11 +29,13 @@ import com.exam.vo.KnowledgeMasteryVO;
 import com.exam.vo.PaperRankingVO;
 import com.exam.vo.PaperStatisticsVO;
 import com.exam.vo.StudentReportVO;
+import com.exam.vo.TrendPointVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -36,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -56,10 +65,12 @@ public class StatisticsServiceImpl implements StatisticsService {
     private final PaperService paperService;
     private final ExamRecordService examRecordService;
     private final ClassStudentMapper classStudentMapper;
+    private final PaperClassMapper paperClassMapper;
     private final ClassInfoService classInfoService;
     private final SysUserService sysUserService;
     private final ExamAnswerMapper examAnswerMapper;
     private final StatisticsCache statisticsCache;
+    private final AiRecommendClient aiRecommendClient;
 
     @Override
     public PaperStatisticsVO getPaperStatistics(Long paperId) {
@@ -74,8 +85,16 @@ public class StatisticsServiceImpl implements StatisticsService {
             return cached.get();
         }
 
-        Long studentCount = classStudentMapper.selectCount(new LambdaQueryWrapper<ClassStudent>()
-                .eq(ClassStudent::getClassId, paper.getClassId()));
+        List<Long> classIds = paperClassMapper.selectList(new LambdaQueryWrapper<PaperClass>()
+                        .eq(PaperClass::getPaperId, paperId))
+                .stream().map(PaperClass::getClassId).distinct().toList();
+        if (classIds.isEmpty() && paper.getClassId() != null && paper.getClassId() > 0) {
+            classIds = List.of(paper.getClassId());
+        }
+        Long studentCount = classIds.isEmpty() ? 0L
+                : (long) classStudentMapper.selectList(new LambdaQueryWrapper<ClassStudent>()
+                        .in(ClassStudent::getClassId, classIds))
+                .stream().map(ClassStudent::getStudentId).distinct().count();
         List<ExamRecord> latest = latestAttempts(listRecordsByPaper(paperId));
         List<ExamRecord> graded = latest.stream()
                 .filter(r -> Integer.valueOf(1).equals(r.getStatus()))
@@ -104,7 +123,8 @@ public class StatisticsServiceImpl implements StatisticsService {
         vo.setMaxScore(scores.stream().max(BigDecimal::compareTo).orElse(BigDecimal.ZERO));
         vo.setMinScore(scores.stream().min(BigDecimal::compareTo).orElse(BigDecimal.ZERO));
         vo.setPassRate(passRate(scores, paper.getTotalScore()));
-        vo.setScoreDistribution(buildDistribution(graded, Map.of(paper.getId(), paper.getTotalScore())));
+        BigDecimal fullScore = paper.getTotalScore() == null ? BigDecimal.ZERO : paper.getTotalScore();
+        vo.setScoreDistribution(buildDistribution(graded, Map.of(paper.getId(), fullScore)));
         statisticsCache.put(paperId, vo);
         return vo;
     }
@@ -125,9 +145,10 @@ public class StatisticsServiceImpl implements StatisticsService {
                                 Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
 
-        Map<Long, SysUser> users = sysUserService.listByIds(
-                        graded.stream().map(ExamRecord::getStudentId).distinct().toList())
-                .stream().collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
+        List<Long> studentIds = graded.stream().map(ExamRecord::getStudentId).distinct().toList();
+        Map<Long, SysUser> users = studentIds.isEmpty() ? Map.of()
+                : sysUserService.listByIds(studentIds).stream()
+                .collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
 
         List<PaperRankingVO> result = new ArrayList<>(graded.size());
         for (int i = 0; i < graded.size(); i++) {
@@ -158,6 +179,7 @@ public class StatisticsServiceImpl implements StatisticsService {
 
         List<Paper> papers = paperService.list(new LambdaQueryWrapper<Paper>()
                 .eq(Paper::getClassId, classId)
+                .eq(Paper::getSource, 0)
                 .orderByDesc(Paper::getCreateTime));
         Long studentCount = classStudentMapper.selectCount(new LambdaQueryWrapper<ClassStudent>()
                 .eq(ClassStudent::getClassId, classId));
@@ -208,7 +230,8 @@ public class StatisticsServiceImpl implements StatisticsService {
                 .toList();
 
         List<Long> paperIds = latest.stream().map(ExamRecord::getPaperId).distinct().toList();
-        Map<Long, BigDecimal> fullScores = paperService.listByIds(paperIds).stream()
+        Map<Long, BigDecimal> fullScores = paperIds.isEmpty() ? Map.of()
+                : paperService.listByIds(paperIds).stream()
                 .collect(Collectors.toMap(Paper::getId, p -> p.getTotalScore() == null ? BigDecimal.ZERO : p.getTotalScore(), (a, b) -> a));
 
         StudentReportVO vo = new StudentReportVO();
@@ -231,6 +254,69 @@ public class StatisticsServiceImpl implements StatisticsService {
         mastery.forEach(m -> m.setMasteryRate(rate(m.getCorrectCount(), m.getTotalCount())));
         vo.setKnowledgeMastery(mastery);
         return vo;
+    }
+
+    @Override
+    public List<TrendPointVO> getStudentTrend(Long studentId, int days) {
+        SysUser student = sysUserService.getById(studentId);
+        if (student == null) {
+            throw new BusinessException("学生不存在");
+        }
+        checkStudentReportPermission(studentId);
+
+        int span = Math.max(1, Math.min(days, 90));
+        LocalDate start = LocalDate.now().minusDays(span - 1L);
+        List<ExamRecord> records = examRecordService.list(new LambdaQueryWrapper<ExamRecord>()
+                .eq(ExamRecord::getStudentId, studentId)
+                .ge(ExamRecord::getSubmitTime, start.atStartOfDay())
+                .orderByAsc(ExamRecord::getSubmitTime));
+        Map<String, List<ExamRecord>> grouped = records.stream()
+                .filter(r -> r.getSubmitTime() != null)
+                .collect(Collectors.groupingBy(r -> r.getSubmitTime().toLocalDate().toString(),
+                        TreeMap::new, Collectors.toList()));
+
+        List<TrendPointVO> result = new ArrayList<>(span);
+        for (int i = 0; i < span; i++) {
+            LocalDate date = start.plusDays(i);
+            List<ExamRecord> dayRecords = grouped.getOrDefault(date.toString(), List.of());
+            TrendPointVO vo = new TrendPointVO();
+            vo.setDate(date.toString());
+            vo.setAttemptCount((long) dayRecords.size());
+            List<BigDecimal> scores = dayRecords.stream()
+                    .filter(r -> Integer.valueOf(1).equals(r.getStatus()))
+                    .map(ExamRecord::getTotalScore)
+                    .filter(Objects::nonNull)
+                    .toList();
+            vo.setAvgScore(avg(scores));
+            result.add(vo);
+        }
+        return result;
+    }
+
+    @Override
+    public String exportPaperRankingCsv(Long paperId) {
+        List<PaperRankingVO> ranking = getPaperRanking(paperId);
+        StringBuilder csv = new StringBuilder("\uFEFF排名,账号,姓名,客观题得分,主观题得分,总分,状态,交卷时间\n");
+        for (PaperRankingVO row : ranking) {
+            csv.append(row.getRank()).append(',')
+                    .append(csvCell(row.getStudentUsername())).append(',')
+                    .append(csvCell(row.getStudentName())).append(',')
+                    .append(csvCell(row.getObjectiveScore())).append(',')
+                    .append(csvCell(row.getSubjectiveScore())).append(',')
+                    .append(csvCell(row.getTotalScore())).append(',')
+                    .append(Integer.valueOf(1).equals(row.getStatus()) ? "已完成" : "待批阅").append(',')
+                    .append(row.getSubmitTime() == null ? "" : row.getSubmitTime().toString())
+                    .append('\n');
+        }
+        return csv.toString();
+    }
+
+    private String csvCell(Object value) {
+        if (value == null) {
+            return "";
+        }
+        String text = value.toString().replace("\"", "\"\"");
+        return text.contains(",") || text.contains("\n") ? "\"" + text + "\"" : text;
     }
 
     /**
@@ -414,5 +500,29 @@ public class StatisticsServiceImpl implements StatisticsService {
         }
         return BigDecimal.valueOf(correctCount).multiply(BigDecimal.valueOf(100))
                 .divide(BigDecimal.valueOf(totalCount), 1, RoundingMode.HALF_UP);
+    }
+
+    @Override
+    public String getStudentAiReport(Long studentId) {
+        StudentReportVO report = getStudentReport(studentId);
+
+        List<AiKnowledgeMastery> mastery = report.getKnowledgeMastery() == null ? List.of()
+                : report.getKnowledgeMastery().stream()
+                .filter(m -> m.getKnowledgeName() != null)
+                .map(m -> new AiKnowledgeMastery(m.getKnowledgeName(), m.getMasteryRate()))
+                .toList();
+
+        AiLearningReportReq req = new AiLearningReportReq(
+                report.getStudentName(),
+                report.getAvgScore(),
+                report.getPassRate(),
+                report.getAttemptCount() == null ? 0 : report.getAttemptCount().intValue(),
+                mastery);
+
+        Optional<AiLearningReportResp> resp = aiRecommendClient.learningReport(req);
+        if (resp.isEmpty() || resp.get().report() == null || resp.get().report().isBlank()) {
+            throw new BusinessException("AI 学情报告暂不可用，请稍后重试或检查 ai-service 是否已配置 DEEPSEEK_API_KEY");
+        }
+        return resp.get().report();
     }
 }

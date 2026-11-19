@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.exam.dto.req.AutoPaperReq;
 import com.exam.dto.req.PaperCreateReq;
+import com.exam.dto.req.PaperUpdateReq;
 import com.exam.entity.Paper;
 import com.exam.vo.PaperDetailVO;
 import com.exam.vo.PaperVO;
@@ -51,4 +52,14 @@ public interface PaperService extends IService<Paper> {
      * 删除试卷（仅未发布且为创建者/管理员）。
      */
     void deletePaper(Long id);
+
+    /**
+     * 复制试卷（生成未发布副本，题目与分值保持一致）。
+     */
+    PaperVO copyPaper(Long id);
+
+    /**
+     * 修改考试安排（名称 / 开放时间 / 限时 / 重考次数）。
+     */
+    PaperVO updatePaper(PaperUpdateReq req);
 }

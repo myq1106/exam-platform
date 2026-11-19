@@ -46,6 +46,9 @@ public class AnswerQuestionVO implements Serializable {
     /** 判分状态：0 未判 1 已判 */
     private Integer status;
 
+    /** 教师/AI 批阅评语（主观题） */
+    private String comment;
+
     /** 题目顺序 */
     private Integer sortOrder;
 }

@@ -35,4 +35,7 @@ public class QuestionPageReq {
 
     /** 题干关键字（可选，模糊搜索） */
     private String keyword;
+
+    /** 审核状态（可选）：0 待审核 1 已审核 */
+    private Integer reviewStatus;
 }

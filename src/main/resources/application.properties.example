@@ -41,7 +41,7 @@ spring.data.redis.timeout=3s
 
 # ============ AI 推荐服务（可选） ============
 # 开启后调用 ai-service 的个性化推荐接口；不可用或未开启时自动降级为本地抽题
-exam.ai.enabled=false
-exam.ai.base-url=${AI_BASE_URL:http://localhost:8001}
+exam.ai.enabled=true
+exam.ai.base-url=${AI_BASE_URL:http://127.0.0.1:8003}
 exam.ai.connect-timeout=2000
-exam.ai.read-timeout=3000
+exam.ai.read-timeout=60000

@@ -45,6 +45,9 @@ public class PaperDetailVO implements Serializable {
     /** 是否允许重考：0 否 1 是 */
     private Integer allowRetake;
 
+    /** 最大作答次数 */
+    private Integer maxAttempts;
+
     /** 总分 */
     private BigDecimal totalScore;
 

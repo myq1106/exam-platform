@@ -1,0 +1,98 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": { "navigationBarTitleText": "首页" }
+    },
+    {
+      "path": "pages/records/records",
+      "style": { "navigationBarTitleText": "答题记录", "enablePullDownRefresh": true }
+    },
+    {
+      "path": "pages/wrong/wrong",
+      "style": { "navigationBarTitleText": "错题本", "enablePullDownRefresh": true }
+    },
+    {
+      "path": "pages/practice/practice",
+      "style": { "navigationBarTitleText": "练习中心" }
+    },
+    {
+      "path": "pages/favorite/favorite",
+      "style": { "navigationBarTitleText": "我的收藏" }
+    },
+    {
+      "path": "pages/notification/notification",
+      "style": { "navigationBarTitleText": "消息通知" }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": { "navigationBarTitleText": "我的" }
+    },
+    {
+      "path": "pages/login/login",
+      "style": { "navigationBarTitleText": "登录" }
+    },
+    {
+      "path": "pages/paper/detail",
+      "style": { "navigationBarTitleText": "试卷详情" }
+    },
+    {
+      "path": "pages/exam/exam",
+      "style": { "navigationBarTitleText": "在线答题", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/record/detail",
+      "style": { "navigationBarTitleText": "答题详情" }
+    },
+    {
+      "path": "pages/report/report",
+      "style": { "navigationBarTitleText": "学情报告" }
+    },
+    {
+      "path": "pages/recommend/recommend",
+      "style": { "navigationBarTitleText": "智能推荐" }
+    },
+    {
+      "path": "pages/class/join",
+      "style": { "navigationBarTitleText": "加入班级" }
+    },
+    {
+      "path": "pages/growth/growth",
+      "style": { "navigationBarTitleText": "我的成长" }
+    },
+    {
+      "path": "pages/rank/rank",
+      "style": { "navigationBarTitleText": "积分排行" }
+    },
+    {
+      "path": "pages/course/course",
+      "style": { "navigationBarTitleText": "课程学习" }
+    },
+    {
+      "path": "pages/course/detail",
+      "style": { "navigationBarTitleText": "课程详情" }
+    },
+    {
+      "path": "pages/lesson/lesson",
+      "style": { "navigationBarTitleText": "课时学习" }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "智能学情",
+    "navigationBarBackgroundColor": "#3B5BFE",
+    "backgroundColor": "#F5F6FA"
+  },
+  "tabBar": {
+    "color": "#9AA0B5",
+    "selectedColor": "#3B5BFE",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页" },
+      { "pagePath": "pages/records/records", "text": "记录" },
+      { "pagePath": "pages/wrong/wrong", "text": "错题本" },
+      { "pagePath": "pages/profile/profile", "text": "我的" }
+    ]
+  }
+}

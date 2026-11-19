@@ -49,11 +49,17 @@ public class Paper implements Serializable {
     /** 是否允许重考：0 否 1 是 */
     private Integer allowRetake;
 
+    /** 最大作答次数（allowRetake=1 时生效） */
+    private Integer maxAttempts;
+
     /** 总分 */
     private BigDecimal totalScore;
 
     /** 状态：0 未发布 1 已发布 */
     private Integer status;
+
+    /** 来源：0 教师组卷 1 学生自练 */
+    private Integer source;
 
     /** 创建时间 */
     @TableField(fill = FieldFill.INSERT)

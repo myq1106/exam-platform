@@ -38,10 +38,17 @@ public class SecurityConfig {
     /** 无需认证即可访问的白名单 */
     private static final String[] WHITE_LIST = {
             "/auth/login",
+            "/auth/login/code",
+            "/auth/code/send",
+            "/auth/register",
+            "/auth/captcha",
+            "/auth/reset-password",
             "/doc.html", "/webjars/**", "/v3/api-docs/**",
             "/swagger-ui/**", "/swagger-ui.html", "/swagger-resources/**", "/favicon.ico",
             // 学情可视化看板（静态页面，页面内自行携带 token 调用接口）
-            "/", "/index.html", "/dashboard.html", "/dashboard/**"
+            "/", "/index.html", "/dashboard.html", "/dashboard/**",
+            // 上传的附件 / 图片
+            "/uploads/**"
     };
 
     @Bean

@@ -6,6 +6,8 @@
         <el-select v-model="paperId" placeholder="请选择试卷" style="width: 280px" @change="loadRecords">
           <el-option v-for="p in papers" :key="p.id" :label="p.paperName" :value="p.id" />
         </el-select>
+        <el-button type="warning" :disabled="!paperId" :loading="gradingAll" @click="onAutoGradePaper">整卷一键批阅</el-button>
+        <el-button :disabled="!paperId" :loading="exporting" @click="onExportScores">导出成绩</el-button>
         <el-button @click="loadRecords">刷新</el-button>
       </div>
 
@@ -22,9 +24,16 @@
           </template>
         </el-table-column>
         <el-table-column prop="submitTime" label="交卷时间" width="170" />
-        <el-table-column label="操作" width="110" fixed="right">
+        <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openGrade(row)">{{ row.status === 1 ? '查看' : '批阅' }}</el-button>
+            <el-button
+              v-if="row.status !== 1"
+              link
+              type="warning"
+              :loading="autoGradingId === row.id"
+              @click="onAutoGradeRecord(row)"
+            >一键批阅</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -69,9 +78,17 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { pagePapers, listPaperRecords, getRecordDetail, gradeRecord } from '@/api'
+import { ref, reactive, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  pagePapers,
+  listPaperRecords,
+  getRecordDetail,
+  gradeRecord,
+  autoGradeRecord,
+  autoGradePaper,
+  exportPaperScores
+} from '@/api'
 import { QUESTION_TYPE_MAP, RECORD_STATUS_MAP } from '@/utils/constants'
 
 const papers = ref([])
@@ -80,7 +97,12 @@ const records = ref([])
 const loading = ref(false)
 const gradeVisible = ref(false)
 const saving = ref(false)
+const gradingAll = ref(false)
+const exporting = ref(false)
+const autoGradingId = ref(null)
 const detail = reactive({})
+
+const currentPaperName = computed(() => papers.value.find((p) => p.id === paperId.value)?.paperName || '')
 
 onMounted(async () => {
   const data = await pagePapers({ pageNum: 1, pageSize: 100 })
@@ -121,6 +143,49 @@ async function submitGrade() {
     loadRecords()
   } finally {
     saving.value = false
+  }
+}
+
+async function onAutoGradePaper() {
+  if (!paperId.value) return ElMessage.warning('请先选择试卷')
+  await ElMessageBox.confirm('将把该试卷所有待批阅主观题按满分批阅，确定继续吗？', '提示', { type: 'warning' })
+  gradingAll.value = true
+  try {
+    const count = await autoGradePaper(paperId.value)
+    ElMessage.success(`整卷批阅完成，共处理 ${count ?? 0} 道题`)
+    loadRecords()
+  } finally {
+    gradingAll.value = false
+  }
+}
+
+async function onAutoGradeRecord(row) {
+  autoGradingId.value = row.id
+  try {
+    const count = await autoGradeRecord(row.id)
+    ElMessage.success(`一键批阅完成，共处理 ${count ?? 0} 道题`)
+    loadRecords()
+  } finally {
+    autoGradingId.value = null
+  }
+}
+
+async function onExportScores() {
+  if (!paperId.value) return ElMessage.warning('请先选择试卷')
+  exporting.value = true
+  try {
+    const csv = await exportPaperScores(paperId.value)
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `成绩_${currentPaperName.value || paperId.value}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  } finally {
+    exporting.value = false
   }
 }
 </script>

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -22,9 +23,9 @@ public class AutoPaperReq {
     @NotBlank(message = "试卷名称不能为空")
     private String paperName;
 
-    /** 发布到的班级 id */
-    @NotNull(message = "班级不能为空")
-    private Long classId;
+    /** 发布到的班级 id 集合（可多选） */
+    @NotEmpty(message = "请选择发布班级")
+    private List<Long> classIds;
 
     /** 试卷类型：1 练习 2 考试 */
     @NotNull(message = "试卷类型不能为空")

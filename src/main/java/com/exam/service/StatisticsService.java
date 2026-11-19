@@ -4,6 +4,7 @@ import com.exam.vo.ClassStatisticsVO;
 import com.exam.vo.PaperRankingVO;
 import com.exam.vo.PaperStatisticsVO;
 import com.exam.vo.StudentReportVO;
+import com.exam.vo.TrendPointVO;
 
 import java.util.List;
 
@@ -33,4 +34,19 @@ public interface StatisticsService {
      * 获取学生个人学情报告（答题次数、平均分、及格率、知识点掌握度）。
      */
     StudentReportVO getStudentReport(Long studentId);
+
+    /**
+     * 获取学生最近 N 天学情趋势（按日期聚合平均分与作答次数）。
+     */
+    List<TrendPointVO> getStudentTrend(Long studentId, int days);
+
+    /**
+     * 导出某试卷成绩排名 CSV（含 UTF-8 BOM，可直接用 Excel 打开）。
+     */
+    String exportPaperRankingCsv(Long paperId);
+
+    /**
+     * AI 生成学生个人学情诊断报告（自然语言，基于平均分/及格率/知识点掌握度）。
+     */
+    String getStudentAiReport(Long studentId);
 }

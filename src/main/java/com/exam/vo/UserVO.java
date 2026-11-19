@@ -26,6 +26,9 @@ public class UserVO implements Serializable {
     /** 手机号 */
     private String phone;
 
+    /** 邮箱 */
+    private String email;
+
     /** 状态：1 正常 0 禁用 */
     private Integer status;
 

@@ -26,6 +26,6 @@ public class AiProperties {
     /** 连接超时（毫秒） */
     private int connectTimeout = 2000;
 
-    /** 读取超时（毫秒） */
-    private int readTimeout = 3000;
+    /** 读取超时（毫秒）。大模型生成耗时较长，默认 60s */
+    private int readTimeout = 60000;
 }

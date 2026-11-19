@@ -17,6 +17,10 @@ service.interceptors.request.use((config) => {
 
 service.interceptors.response.use(
   (response) => {
+    // 文件下载（Excel 等）直接返回 Blob
+    if (response.config.responseType === 'blob') {
+      return response.data
+    }
     const res = response.data
     if (res && res.code === 200) {
       return res.data
@@ -24,7 +28,10 @@ service.interceptors.response.use(
     if (res && res.code === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      window.location.href = '/login'
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+      ElMessage.error(res.message || '账号或密码错误')
       return Promise.reject(new Error(res.message || '未登录'))
     }
     ElMessage.error(res?.message || '请求失败')
@@ -36,7 +43,10 @@ service.interceptors.response.use(
     if (status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      window.location.href = '/login'
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+      ElMessage.error(message)
     } else {
       ElMessage.error(message)
     }

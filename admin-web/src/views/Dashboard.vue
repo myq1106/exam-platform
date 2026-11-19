@@ -1,30 +1,104 @@
 <template>
-  <div>
+  <div class="dashboard" v-loading="loading">
+    <div class="welcome">
+      <div>
+        <h2>{{ greeting }}，{{ auth.user?.realName || auth.user?.username }}</h2>
+        <p>{{ subtitle }}</p>
+      </div>
+      <el-tag :type="roleTagType" effect="dark" size="large">{{ roleText }}工作台</el-tag>
+    </div>
+
+    <el-card v-if="isStudent" shadow="never" class="panel quick-panel">
+      <template #header><span class="panel-title">学习快捷入口</span></template>
+      <div class="quick-grid">
+        <div v-for="item in quickEntries" :key="item.label" class="quick-item" @click="onQuick(item)">
+          <el-icon class="quick-icon"><component :is="item.icon" /></el-icon>
+          <span>{{ item.label }}</span>
+        </div>
+      </div>
+    </el-card>
+
+    <div class="cards">
+      <el-card v-for="card in overview.cards || []" :key="card.label" shadow="hover" class="metric-card">
+        <div class="metric-label">{{ card.label }}</div>
+        <div class="metric-value">{{ card.value }}</div>
+      </el-card>
+    </div>
+
     <el-row :gutter="16">
-      <el-col :span="6" v-for="c in cards" :key="c.label">
-        <el-card shadow="hover" class="stat-card">
-          <div class="num">{{ c.value }}</div>
-          <div class="label">{{ c.label }}</div>
+      <el-col :xs="24" :md="16">
+        <el-card shadow="never" class="panel">
+          <template #header><span class="panel-title">近 7 天趋势</span></template>
+          <div ref="chartRef" class="chart"></div>
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :md="8">
+        <el-card shadow="never" class="panel">
+          <template #header><span class="panel-title">最新通知</span></template>
+          <el-empty v-if="!overview.notices?.length" description="暂无通知" :image-size="70" />
+          <div v-for="notice in overview.notices || []" :key="notice.id" class="notice" @click="$router.push('/notifications')">
+            <div class="notice-title">{{ notice.title }}</div>
+            <div class="notice-content">{{ notice.content }}</div>
+            <div class="notice-time">{{ formatTime(notice.createTime) }}</div>
+          </div>
         </el-card>
       </el-col>
     </el-row>
 
-    <el-row :gutter="16" style="margin-top: 16px">
-      <el-col :span="16">
-        <el-card shadow="never">
-          <template #header>分数段分布{{ currentClassName ? '（' + currentClassName + '）' : '' }}</template>
-          <div v-if="auth.isTeacher && hasData" ref="chartRef" class="chart"></div>
-          <el-empty v-else description="暂无数据，请先创建班级并组织学生作答" />
+    <el-card v-if="isStudent" shadow="never" class="panel">
+      <template #header><span class="panel-title">待参加考试</span></template>
+      <el-table :data="overview.upcoming || []" stripe>
+        <el-table-column prop="paperName" label="试卷" min-width="200" />
+        <el-table-column label="类型" width="90">
+          <template #default="{ row }">{{ PAPER_TYPE_MAP[row.paperType] || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="考试时间" min-width="200">
+          <template #default="{ row }">{{ formatTime(row.startTime) }} ~ {{ formatTime(row.endTime) }}</template>
+        </el-table-column>
+        <el-table-column prop="limitMinutes" label="时长(分钟)" width="110" />
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag :type="row.finished ? 'info' : 'success'">{{ row.finished ? '已完成' : '待考试' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="110">
+          <template #default="{ row }">
+            <el-button v-if="!row.finished" link type="primary" @click="$router.push(`/exam/${row.id}`)">去考试</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
+    <el-row v-if="!isStudent" :gutter="16">
+      <el-col :xs="24" :md="14">
+        <el-card shadow="never" class="panel">
+          <template #header><span class="panel-title">最近考试记录</span></template>
+          <el-empty v-if="!overview.recentRecords?.length" description="暂无考试记录" :image-size="70" />
+          <el-table v-else :data="overview.recentRecords" stripe>
+            <el-table-column prop="paperName" label="试卷" min-width="180" show-overflow-tooltip />
+            <el-table-column prop="studentName" label="学生" width="110" />
+            <el-table-column prop="totalScore" label="得分" width="80" />
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 1 ? 'success' : 'warning'">{{ RECORD_STATUS_MAP[row.status] }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="提交时间" width="170">
+              <template #default="{ row }">{{ formatTime(row.submitTime) }}</template>
+            </el-table-column>
+          </el-table>
         </el-card>
       </el-col>
-      <el-col :span="8">
-        <el-card shadow="never">
-          <template #header>快捷入口</template>
-          <div class="shortcuts">
-            <el-button v-if="auth.isTeacher" type="primary" plain @click="$router.push('/papers')">智能组卷</el-button>
-            <el-button v-if="auth.isTeacher" type="success" plain @click="$router.push('/grading')">阅卷批改</el-button>
-            <el-button v-if="auth.isTeacher || auth.isAdmin" type="warning" plain @click="$router.push('/questions')">维护题库</el-button>
-            <el-button v-if="auth.isAdmin" type="danger" plain @click="$router.push('/users')">用户管理</el-button>
+      <el-col :xs="24" :md="10">
+        <el-card shadow="never" class="panel">
+          <template #header><span class="panel-title">班级概览</span></template>
+          <el-empty v-if="!overview.classOverview?.length" description="暂无班级" :image-size="70" />
+          <div v-for="item in overview.classOverview || []" :key="item.id" class="class-row">
+            <div>
+              <div class="class-name">{{ item.className }}</div>
+              <div class="class-meta">邀请码：{{ item.inviteCode }}<span v-if="item.teacherName"> · {{ item.teacherName }}</span></div>
+            </div>
+            <el-tag type="info">{{ item.studentCount }} 人</el-tag>
           </div>
         </el-card>
       </el-col>
@@ -33,106 +107,142 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import { useAuthStore } from '@/stores/auth'
-import { pageClasses, getClassStatistics, pageUsers, pageQuestions } from '@/api'
+import { getDashboardOverview, dailyPractice } from '@/api'
+import { PAPER_TYPE_MAP, RECORD_STATUS_MAP } from '@/utils/constants'
 
 const auth = useAuthStore()
-const cards = ref([])
-const chartRef = ref()
-const currentClassName = ref('')
-const hasData = ref(false)
+const router = useRouter()
+const loading = ref(false)
+const overview = ref({})
+const chartRef = ref(null)
 let chart = null
 
-onMounted(async () => {
-  await load()
+const quickEntries = [
+  { label: '每日一练', icon: 'Calendar', action: 'daily' },
+  { label: '智能推荐', icon: 'MagicStick', path: '/recommend' },
+  { label: '课程学习', icon: 'VideoPlay', path: '/study' },
+  { label: '知识点学习', icon: 'Reading', path: '/learning' },
+  { label: '我的练习', icon: 'EditPen', path: '/my-practice' },
+  { label: '学情报告', icon: 'DataAnalysis', path: '/report' },
+  { label: '我的班级', icon: 'School', path: '/my-classes' },
+  { label: '成长中心', icon: 'Medal', path: '/growth' },
+  { label: '消息通知', icon: 'Bell', path: '/notifications' }
+]
+
+const isStudent = computed(() => overview.value.role === 'STUDENT' || (!auth.isAdmin && !auth.isTeacher && auth.isStudent))
+const roleText = computed(() => overview.value.role === 'ADMIN' ? '管理员' : overview.value.role === 'TEACHER' ? '教师' : '学生')
+const roleTagType = computed(() => overview.value.role === 'ADMIN' ? 'danger' : overview.value.role === 'TEACHER' ? 'warning' : 'success')
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 6) return '夜深了'
+  if (hour < 12) return '上午好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+})
+const subtitle = computed(() => {
+  if (overview.value.role === 'ADMIN') return '掌握平台用户、课程与考试运行情况'
+  if (overview.value.role === 'TEACHER') return '课程、试卷、作业与学情一屏掌握'
+  return '继续完成考试与作业，保持学习节奏'
+})
+
+onMounted(() => {
+  load()
+  window.addEventListener('resize', resizeChart)
 })
 
 onBeforeUnmount(() => {
-  if (chart) chart.dispose()
+  window.removeEventListener('resize', resizeChart)
+  chart?.dispose()
+  chart = null
 })
 
+function resizeChart() {
+  chart?.resize()
+}
+
 async function load() {
-  cards.value = []
-  if (auth.isTeacher) {
-    await loadTeacher()
-  } else if (auth.isAdmin) {
-    await loadAdmin()
-  }
-}
-
-async function loadTeacher() {
-  const classes = await pageClasses({ pageNum: 1, pageSize: 100 })
-  const list = classes?.records || []
-  if (!list.length) {
-    cards.value = [{ label: '我的班级', value: 0 }]
-    return
-  }
-  let stats = null
+  loading.value = true
   try {
-    stats = await getClassStatistics(list[0].id)
-  } catch (e) {
-    stats = null
-  }
-  currentClassName.value = list[0].className
-  const totalPapers = stats?.paperCount ?? 0
-  const avgScore = stats?.avgScore ?? 0
-  const passRate = stats?.passRate ?? 0
-  cards.value = [
-    { label: '我的班级', value: list.length },
-    { label: '班级试卷', value: totalPapers },
-    { label: '平均分', value: avgScore },
-    { label: '及格率', value: passRate + '%' }
-  ]
-  const dist = stats?.scoreDistribution || {}
-  if (Object.keys(dist).length) {
-    hasData.value = true
+    overview.value = await getDashboardOverview()
     await nextTick()
-    renderChart(dist)
+    setTimeout(() => {
+      renderChart()
+      chart?.resize()
+    }, 60)
+  } finally {
+    loading.value = false
   }
 }
 
-async function loadAdmin() {
-  const [users, questions] = await Promise.all([
-    pageUsers({ pageNum: 1, pageSize: 1 }),
-    pageQuestions({ pageNum: 1, pageSize: 1 })
-  ])
-  cards.value = [
-    { label: '用户总数', value: users?.total ?? 0 },
-    { label: '题目总数', value: questions?.total ?? 0 },
-    { label: '待审核题目', value: '-' },
-    { label: '系统状态', value: '正常' }
-  ]
-}
-
-function renderChart(dist) {
+function renderChart() {
   if (!chartRef.value) return
-  if (chart) chart.dispose()
-  chart = echarts.init(chartRef.value)
-  const keys = Object.keys(dist)
-  const values = keys.map((k) => dist[k])
+  chart = chart || echarts.init(chartRef.value)
+  const trend = overview.value.trend || []
+  const dates = trend.map((item) => item.date?.slice(5))
+  const attempts = trend.map((item) => item.attemptCount || 0)
+  const scores = trend.map((item) => Number(item.avgScore || 0))
   chart.setOption({
     tooltip: { trigger: 'axis' },
-    grid: { left: 40, right: 20, top: 20, bottom: 30 },
-    xAxis: { type: 'category', data: keys },
-    yAxis: { type: 'value', minInterval: 1 },
+    legend: { data: ['考试次数', '平均分'], right: 10 },
+    grid: { left: 40, right: 40, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: dates },
+    yAxis: [
+      { type: 'value', name: '次数', minInterval: 1 },
+      { type: 'value', name: '分数', max: 100 }
+    ],
     series: [
-      {
-        type: 'bar',
-        data: values,
-        barMaxWidth: 48,
-        itemStyle: { color: '#409eff' }
-      }
+      { name: '考试次数', type: 'bar', barWidth: 18, itemStyle: { color: '#409eff', borderRadius: [4, 4, 0, 0] }, data: attempts },
+      { name: '平均分', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 7,
+        itemStyle: { color: '#67c23a' }, areaStyle: { opacity: 0.12 }, data: scores }
     ]
   })
+}
+
+function formatTime(time) {
+  if (!time) return '-'
+  return String(time).replace('T', ' ').slice(0, 16)
+}
+
+async function onQuick(item) {
+  if (item.path) return router.push(item.path)
+  try {
+    const detail = await dailyPractice()
+    router.push(`/exam/${detail.id}?practice=1`)
+  } catch (e) {
+    ElMessage.warning('今日暂无可用练习题')
+  }
 }
 </script>
 
 <style scoped>
-.stat-card { text-align: center; }
-.num { font-size: 28px; font-weight: 700; color: #303133; }
-.label { margin-top: 6px; color: #909399; }
-.chart { height: 360px; }
-.shortcuts { display: flex; flex-wrap: wrap; gap: 12px; }
+.dashboard { display: flex; flex-direction: column; gap: 16px; }
+.welcome { display: flex; align-items: center; justify-content: space-between;
+  background: linear-gradient(120deg, #1d3b63, #2b5876); color: #fff; border-radius: 10px; padding: 20px 24px; }
+.welcome h2 { margin: 0 0 6px; font-size: 20px; }
+.welcome p { margin: 0; color: #c9d8ea; font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.metric-card { border-radius: 10px; }
+.metric-label { color: #909399; font-size: 13px; }
+.metric-value { font-size: 26px; font-weight: 700; margin-top: 6px; color: #1d3b63; }
+.panel { border-radius: 10px; }
+.quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+.quick-item { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px; border: 1px solid #ebeef5; border-radius: 10px; cursor: pointer; transition: all 0.2s; font-size: 13px; color: #303133; }
+.quick-item:hover { border-color: #409eff; color: #409eff; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(64, 158, 255, 0.12); }
+.quick-icon { font-size: 22px; }
+.panel-title { font-weight: 600; }
+.chart { height: 300px; }
+.notice { padding: 10px 0; border-bottom: 1px dashed #ebeef5; cursor: pointer; }
+.notice:last-child { border-bottom: none; }
+.notice-title { font-weight: 600; font-size: 13px; margin-bottom: 3px; }
+.notice-content { color: #606266; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice-time { color: #b1b3b8; font-size: 11px; margin-top: 3px; }
+.class-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed #ebeef5; }
+.class-row:last-child { border-bottom: none; }
+.class-name { font-weight: 600; font-size: 13px; }
+.class-meta { color: #909399; font-size: 12px; margin-top: 2px; }
 </style>

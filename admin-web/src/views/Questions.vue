@@ -9,12 +9,37 @@
         <el-select v-model="query.difficulty" placeholder="难度" clearable style="width: 120px">
           <el-option v-for="d in DIFFICULTIES" :key="d" :label="d + ' 星'" :value="d" />
         </el-select>
+        <el-select v-model="query.reviewStatus" placeholder="审核状态" clearable style="width: 130px">
+          <el-option label="待审核" :value="0" />
+          <el-option label="已审核" :value="1" />
+        </el-select>
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="reset">重置</el-button>
+        <template v-if="auth.isTeacher || auth.isAdmin">
+          <el-button @click="onDownloadTemplate">下载模板</el-button>
+          <el-button :loading="importing" @click="triggerImport">导入题目</el-button>
+          <el-button :loading="exporting" @click="onExport">导出题目</el-button>
+          <el-button type="warning" @click="openAi">AI 生题</el-button>
+        </template>
         <el-button v-if="auth.isTeacher" type="success" style="margin-left: auto" @click="openCreate">新增题目</el-button>
       </div>
 
-      <el-table :data="list" v-loading="loading" border stripe>
+      <el-upload
+        ref="uploadRef"
+        class="hidden-upload"
+        :show-file-list="false"
+        :http-request="onImportRequest"
+        accept=".xlsx,.xls"
+      />
+
+      <div v-if="auth.isAdmin && selectedRows.length" class="batch-bar">
+        <span>已选 {{ selectedRows.length }} 题</span>
+        <el-button type="success" size="small" @click="onBatchReview(1)">批量通过</el-button>
+        <el-button type="danger" size="small" @click="onBatchReview(0)">批量驳回</el-button>
+      </div>
+
+      <el-table :data="list" v-loading="loading" border stripe @selection-change="onSelectionChange">
+        <el-table-column v-if="auth.isAdmin" type="selection" width="45" />
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="title" label="题干" min-width="220" show-overflow-tooltip />
         <el-table-column label="题型" width="90">
@@ -113,6 +138,36 @@
         <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="aiVisible" title="AI 批量生题" width="760px" destroy-on-close>
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="生成的题目将进入待审核状态，审核通过后才可用于组卷"
+        style="margin-bottom: 16px"
+      />
+      <div class="ai-rows">
+        <div v-for="(item, i) in aiForm.items" :key="i" class="ai-row">
+          <el-select v-model="item.questionType" style="width: 120px">
+            <el-option v-for="t in QUESTION_TYPES" :key="t.value" :label="t.label" :value="t.value" />
+          </el-select>
+          <el-input-number v-model="item.count" :min="1" :max="20" />
+          <el-select v-model="item.knowledgeId" placeholder="知识点（不限）" clearable style="width: 180px">
+            <el-option v-for="k in knowledgeList" :key="k.id" :label="k.name" :value="k.id" />
+          </el-select>
+          <el-select v-model="item.difficulty" placeholder="难度（不限）" clearable style="width: 130px">
+            <el-option v-for="d in DIFFICULTIES" :key="d" :label="d + ' 星'" :value="d" />
+          </el-select>
+          <el-button link type="danger" :disabled="aiForm.items.length === 1" @click="aiForm.items.splice(i, 1)">删除</el-button>
+        </div>
+      </div>
+      <el-button link type="primary" @click="addAiRow">+ 添加生成任务</el-button>
+      <template #footer>
+        <el-button @click="aiVisible = false">取消</el-button>
+        <el-button type="primary" :loading="aiGenerating" @click="onAiGenerate">开始生成</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -120,15 +175,36 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { pageQuestions, createQuestion, updateQuestion, deleteQuestion, reviewQuestion, listKnowledge } from '@/api'
+import {
+  pageQuestions,
+  createQuestion,
+  updateQuestion,
+  deleteQuestion,
+  reviewQuestion,
+  batchReviewQuestions,
+  importQuestions,
+  exportQuestions,
+  downloadQuestionTemplate,
+  aiGenerateQuestions,
+  listKnowledge
+} from '@/api'
 import { QUESTION_TYPES, QUESTION_TYPE_MAP, DIFFICULTIES, REVIEW_STATUS_MAP } from '@/utils/constants'
 
 const auth = useAuthStore()
 const list = ref([])
 const total = ref(0)
 const loading = ref(false)
-const query = reactive({ pageNum: 1, pageSize: 10, keyword: '', questionType: null, difficulty: null })
+const query = reactive({ pageNum: 1, pageSize: 10, keyword: '', questionType: null, difficulty: null, reviewStatus: null })
 const knowledgeList = ref([])
+
+const uploadRef = ref()
+const importing = ref(false)
+const exporting = ref(false)
+const selectedRows = ref([])
+
+const aiVisible = ref(false)
+const aiGenerating = ref(false)
+const aiForm = reactive({ items: [] })
 
 const dialogVisible = ref(false)
 const saving = ref(false)
@@ -164,6 +240,7 @@ function reset() {
   query.keyword = ''
   query.questionType = null
   query.difficulty = null
+  query.reviewStatus = null
   search()
 }
 
@@ -260,6 +337,97 @@ async function onReview(row, reviewStatus) {
   ElMessage.success(reviewStatus === 1 ? '已通过审核' : '已驳回')
   load()
 }
+
+function onSelectionChange(rows) {
+  selectedRows.value = rows
+}
+
+async function onBatchReview(reviewStatus) {
+  if (!selectedRows.value.length) return
+  await batchReviewQuestions({ ids: selectedRows.value.map((r) => r.id), reviewStatus })
+  ElMessage.success(reviewStatus === 1 ? '批量通过成功' : '批量驳回成功')
+  selectedRows.value = []
+  load()
+}
+
+function saveBlob(blob, fileName) {
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.URL.revokeObjectURL(url)
+}
+
+async function onDownloadTemplate() {
+  const blob = await downloadQuestionTemplate()
+  saveBlob(blob, '题库导入模板.xlsx')
+}
+
+async function onExport() {
+  exporting.value = true
+  try {
+    const blob = await exportQuestions({
+      keyword: query.keyword || undefined,
+      questionType: query.questionType ?? undefined,
+      difficulty: query.difficulty ?? undefined,
+      reviewStatus: query.reviewStatus ?? undefined
+    })
+    saveBlob(blob, '题库导出.xlsx')
+  } finally {
+    exporting.value = false
+  }
+}
+
+function triggerImport() {
+  const input = uploadRef.value?.$el?.querySelector('input')
+  if (input) input.click()
+}
+
+async function onImportRequest(option) {
+  importing.value = true
+  try {
+    const data = await importQuestions(option.file)
+    const errors = data.errors || []
+    const summary = `成功 ${data.successCount ?? 0} 条，失败 ${data.failCount ?? 0} 条`
+    if (errors.length) {
+      await ElMessageBox.alert(errors.slice(0, 10).join('\n'), `导入完成：${summary}`, {
+        type: 'warning',
+        customStyle: { whiteSpace: 'pre-wrap' }
+      })
+    } else {
+      ElMessage.success(`导入完成：${summary}`)
+    }
+    search()
+  } finally {
+    importing.value = false
+  }
+}
+
+function addAiRow() {
+  aiForm.items.push({ questionType: 1, count: 5, knowledgeId: null, difficulty: null })
+}
+
+function openAi() {
+  aiForm.items = []
+  addAiRow()
+  aiVisible.value = true
+}
+
+async function onAiGenerate() {
+  if (!aiForm.items.length) return ElMessage.warning('请至少配置一个生成任务')
+  aiGenerating.value = true
+  try {
+    const count = await aiGenerateQuestions({ items: aiForm.items })
+    ElMessage.success(`本次生成 ${count ?? 0} 道，已进入待审核`)
+    aiVisible.value = false
+    search()
+  } finally {
+    aiGenerating.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -267,4 +435,8 @@ async function onReview(row, reviewStatus) {
 .pagination { margin-top: 16px; justify-content: flex-end; }
 .options { display: flex; flex-direction: column; gap: 8px; }
 .option-row { display: flex; gap: 8px; align-items: center; }
+.hidden-upload { display: none; }
+.batch-bar { display: flex; align-items: center; gap: 10px; margin: 12px 0; color: #606266; font-size: 13px; }
+.ai-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.ai-row { display: flex; align-items: center; gap: 10px; }
 </style>

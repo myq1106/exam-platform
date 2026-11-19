@@ -59,13 +59,38 @@
       </template>
       <el-empty v-else description="请选择班级" />
     </el-card>
+
+    <el-card shadow="never" style="margin-top: 16px">
+      <template #header>学生学情趋势</template>
+      <div class="toolbar">
+        <span class="tip">学生 ID：</span>
+        <el-input v-model="studentId" placeholder="请输入学生ID" clearable style="width: 140px" @keyup.enter="loadTrend" />
+        <el-select v-model="trendDays" style="width: 120px">
+          <el-option :value="7" label="近 7 天" />
+          <el-option :value="14" label="近 14 天" />
+          <el-option :value="30" label="近 30 天" />
+        </el-select>
+        <el-button type="primary" :loading="trendLoading" @click="loadTrend">加载</el-button>
+      </div>
+
+      <el-descriptions v-if="studentReport" :column="4" border size="small" style="margin-bottom: 12px">
+        <el-descriptions-item label="学生">{{ studentReport.studentName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="账号">{{ studentReport.studentUsername || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="平均分">{{ studentReport.avgScore ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item label="及格率">{{ studentReport.passRate ?? 0 }}%</el-descriptions-item>
+      </el-descriptions>
+
+      <div v-show="trendHasData" ref="trendChartRef" class="chart"></div>
+      <el-empty v-if="!trendHasData" description="请输入学生 ID 后点击加载" />
+    </el-card>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import * as echarts from 'echarts'
-import { pageClasses, getClassStatistics, getPaperRanking } from '@/api'
+import { ElMessage } from 'element-plus'
+import { pageClasses, getClassStatistics, getPaperRanking, getStudentReport, getStudentTrend } from '@/api'
 import { RECORD_STATUS_MAP } from '@/utils/constants'
 
 const classes = ref([])
@@ -74,6 +99,15 @@ const stats = ref(null)
 const ranking = ref([])
 const chartRef = ref()
 let chart = null
+
+const studentId = ref('')
+const trendDays = ref(14)
+const trendLoading = ref(false)
+const trendHasData = ref(false)
+const studentReport = ref(null)
+const trendPoints = ref([])
+const trendChartRef = ref()
+let trendChart = null
 
 const cards = computed(() => {
   if (!stats.value) return []
@@ -86,6 +120,7 @@ const cards = computed(() => {
 })
 
 onMounted(async () => {
+  window.addEventListener('resize', handleResize)
   const data = await pageClasses({ pageNum: 1, pageSize: 100 })
   classes.value = data.records || []
   if (classes.value.length) {
@@ -95,8 +130,15 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
   if (chart) chart.dispose()
+  if (trendChart) trendChart.dispose()
 })
+
+function handleResize() {
+  if (chart) chart.resize()
+  if (trendChart) trendChart.resize()
+}
 
 async function load() {
   if (!classId.value) return
@@ -123,6 +165,55 @@ function renderChart() {
     xAxis: { type: 'category', data: keys },
     yAxis: { type: 'value', minInterval: 1 },
     series: [{ type: 'bar', data: keys.map((k) => dist[k]), barMaxWidth: 40, itemStyle: { color: '#67c23a' } }]
+  })
+}
+
+async function loadTrend() {
+  const id = Number(studentId.value)
+  if (!id) return ElMessage.warning('请输入学生 ID')
+  trendLoading.value = true
+  try {
+    const [report, trend] = await Promise.all([getStudentReport(id), getStudentTrend(id, trendDays.value)])
+    studentReport.value = report
+    trendPoints.value = trend || []
+    trendHasData.value = trendPoints.value.length > 0
+    await nextTick()
+    renderTrendChart()
+  } finally {
+    trendLoading.value = false
+  }
+}
+
+function renderTrendChart() {
+  if (!trendHasData.value || !trendChartRef.value) return
+  if (trendChart) trendChart.dispose()
+  trendChart = echarts.init(trendChartRef.value)
+  trendChart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['平均分', '作答次数'] },
+    grid: { left: 50, right: 50, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: trendPoints.value.map((p) => p.date) },
+    yAxis: [
+      { type: 'value', name: '平均分', minInterval: 1 },
+      { type: 'value', name: '作答次数', minInterval: 1 }
+    ],
+    series: [
+      {
+        name: '平均分',
+        type: 'line',
+        smooth: true,
+        data: trendPoints.value.map((p) => Number(p.avgScore ?? 0)),
+        itemStyle: { color: '#409eff' }
+      },
+      {
+        name: '作答次数',
+        type: 'bar',
+        yAxisIndex: 1,
+        barMaxWidth: 32,
+        data: trendPoints.value.map((p) => Number(p.attemptCount ?? 0)),
+        itemStyle: { color: '#67c23a' }
+      }
+    ]
   })
 }
 </script>

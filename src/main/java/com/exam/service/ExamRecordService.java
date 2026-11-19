@@ -7,6 +7,7 @@ import com.exam.dto.req.GradeReq;
 import com.exam.entity.ExamRecord;
 import com.exam.vo.AnswerDetailVO;
 import com.exam.vo.AnswerRecordVO;
+import com.exam.vo.SubjectiveGradeVO;
 import com.exam.vo.WrongQuestionVO;
 
 import java.util.List;
@@ -52,4 +53,20 @@ public interface ExamRecordService extends IService<ExamRecord> {
      * 学生查看自己的错题本（做错的客观题，按题目聚合）。
      */
     List<WrongQuestionVO> listWrongQuestions();
+
+    /**
+     * 一键批阅单条记录：剩余主观题按满分处理，返回处理题数。
+     */
+    int autoGradeRecord(Long recordId);
+
+    /**
+     * 一键批阅整张试卷：所有待批阅记录的主观题按满分处理，返回处理题数。
+     */
+    int autoGradePaper(Long paperId);
+
+    /**
+     * AI 智能评分：对单条答题记录中待批阅的主观题调用 ai-service 评分并落库，
+     * 返回各题建议得分与评语。
+     */
+    List<SubjectiveGradeVO> aiGradeSubjective(Long recordId);
 }

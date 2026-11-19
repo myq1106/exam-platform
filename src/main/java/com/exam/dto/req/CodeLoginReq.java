@@ -1,0 +1,25 @@
+package com.exam.dto.req;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+
+/**
+ * 手机/邮箱验证码登录入参。
+ *
+ * @author exam
+ */
+@Data
+public class CodeLoginReq {
+
+    /** 验证方式：SMS 手机号 / EMAIL 邮箱 */
+    @NotBlank(message = "请选择验证方式")
+    private String channel;
+
+    /** 手机号或邮箱 */
+    @NotBlank(message = "请输入手机号或邮箱")
+    private String target;
+
+    /** 验证码 */
+    @NotBlank(message = "请输入验证码")
+    private String code;
+}

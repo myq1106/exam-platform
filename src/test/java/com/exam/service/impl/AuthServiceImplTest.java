@@ -4,6 +4,7 @@ import com.exam.dto.LoginUser;
 import com.exam.dto.req.LoginReq;
 import com.exam.dto.resp.LoginResp;
 import com.exam.entity.SysUser;
+import com.exam.mapper.SysUserMapper;
 import com.exam.util.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,9 @@ class AuthServiceImplTest {
     @Mock
     private JwtUtil jwtUtil;
 
+    @Mock
+    private SysUserMapper sysUserMapper;
+
     @InjectMocks
     private AuthServiceImpl authService;
 
@@ -51,6 +55,7 @@ class AuthServiceImplTest {
         Authentication authentication = mock(Authentication.class);
         when(authentication.getPrincipal()).thenReturn(loginUser);
         when(authenticationManager.authenticate(any())).thenReturn(authentication);
+        when(sysUserMapper.selectOne(any())).thenReturn(user);
         when(jwtUtil.generateToken("teacher1", 1L, List.of("TEACHER"), List.of("question:list")))
                 .thenReturn("mock-token");
 

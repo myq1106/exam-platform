@@ -23,14 +23,23 @@ public class KnowledgePoint implements Serializable {
     @TableId(value = "id", type = IdType.AUTO)
     private Long id;
 
+    /** 所属课程 id */
+    private Long courseId;
+
     /** 知识点名称 */
     private String name;
 
     /** 父知识点 id，支持层级 */
     private Long parentId;
 
+    /** 章节排序 */
+    private Integer sortOrder;
+
     /** 难度 1~5 */
     private Integer difficulty;
+
+    /** 章节说明 */
+    private String description;
 
     /** 创建时间 */
     @TableField(fill = FieldFill.INSERT)
