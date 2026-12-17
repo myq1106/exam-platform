@@ -21,9 +21,10 @@
         <el-table-column label="交卷时间" width="170">
           <template #default="{ row }">{{ formatTime(row.submitTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="100">
+        <el-table-column label="操作" width="170">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">查看详情</el-button>
+            <el-button link type="success" @click="openTranscript(row)">成绩单</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -67,8 +68,11 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { pageMyRecords, getMyRecordDetail } from '@/api'
 import { QUESTION_TYPE_MAP, RECORD_STATUS_MAP } from '@/utils/constants'
+
+const router = useRouter()
 
 const list = ref([])
 const total = ref(0)
@@ -100,6 +104,10 @@ function search() {
 async function openDetail(row) {
   detail.value = await getMyRecordDetail(row.id)
   detailVisible.value = true
+}
+
+function openTranscript(row) {
+  router.push(`/transcript/${row.id}`)
 }
 
 function formatTime(time) {

@@ -8,6 +8,7 @@ import com.exam.entity.Course;
 import com.exam.entity.ExamRecord;
 import com.exam.entity.Homework;
 import com.exam.entity.HomeworkSubmission;
+import com.exam.entity.LessonTask;
 import com.exam.entity.Notification;
 import com.exam.entity.Paper;
 import com.exam.entity.Question;
@@ -16,6 +17,7 @@ import com.exam.entity.SysUser;
 import com.exam.entity.SysUserRole;
 import com.exam.mapper.ClassStudentMapper;
 import com.exam.mapper.HomeworkSubmissionMapper;
+import com.exam.mapper.LessonTaskMapper;
 import com.exam.service.ClassInfoService;
 import com.exam.service.CourseService;
 import com.exam.service.DashboardService;
@@ -71,6 +73,7 @@ public class DashboardServiceImpl implements DashboardService {
     private final HomeworkSubmissionMapper homeworkSubmissionMapper;
     private final NotificationService notificationService;
     private final StatisticsService statisticsService;
+    private final LessonTaskMapper lessonTaskMapper;
 
     @Override
     public Map<String, Object> overview() {
@@ -102,6 +105,7 @@ public class DashboardServiceImpl implements DashboardService {
         cards.add(card("待审核题目", questionService.count(new LambdaQueryWrapper<Question>()
                 .eq(Question::getReviewStatus, 0))));
         cards.add(card("考试记录", examRecordService.count()));
+        cards.add(card("课时任务", lessonTaskMapper.selectCount(null)));
         result.put("cards", cards);
 
         List<ExamRecord> records = examRecordService.list(new LambdaQueryWrapper<ExamRecord>()
@@ -144,6 +148,11 @@ public class DashboardServiceImpl implements DashboardService {
                 new LambdaQueryWrapper<ExamRecord>()
                         .in(ExamRecord::getPaperId, paperIds)
                         .eq(ExamRecord::getStatus, 0))));
+        List<Long> myCourseIds = courseService.list(new LambdaQueryWrapper<Course>()
+                        .eq(Course::getTeacherId, teacherId))
+                .stream().map(Course::getId).toList();
+        cards.add(card("课时任务", myCourseIds.isEmpty() ? 0 : lessonTaskMapper.selectCount(
+                new LambdaQueryWrapper<LessonTask>().in(LessonTask::getCourseId, myCourseIds))));
         result.put("cards", cards);
 
         List<ExamRecord> records = paperIds.isEmpty() ? Collections.emptyList()

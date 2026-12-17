@@ -55,7 +55,7 @@ public class QuestionController {
      * 教师创建题目。
      */
     @Operation(summary = "教师创建题目")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('question:create')")
     @PostMapping("/create")
     public Result<QuestionVO> create(@Validated @RequestBody QuestionCreateReq req) {
         return Result.success(questionService.createQuestion(req));
@@ -65,7 +65,7 @@ public class QuestionController {
      * 分页查询题目（登录即可）。
      */
     @Operation(summary = "分页查询题目")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('question:list')")
     @GetMapping("/page")
     public Result<Page<QuestionVO>> page(@Valid QuestionPageReq req) {
         return Result.success(questionService.pageQuestions(req));
@@ -85,7 +85,7 @@ public class QuestionController {
      * 修改题目（仅创建者或管理员）。
      */
     @Operation(summary = "修改题目")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('question:update')")
     @PutMapping("/update")
     public Result<QuestionVO> update(@Validated @RequestBody QuestionUpdateReq req) {
         return Result.success(questionService.updateQuestion(req));
@@ -95,7 +95,7 @@ public class QuestionController {
      * 删除题目（仅创建者或管理员）。
      */
     @Operation(summary = "删除题目")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('question:delete')")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         questionService.deleteQuestion(id);
@@ -128,7 +128,7 @@ public class QuestionController {
      * Excel 批量导入题目（教师 / 管理员）。
      */
     @Operation(summary = "Excel 批量导入题目")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('question:create')")
     @PostMapping("/import")
     public Result<QuestionImportResultVO> importExcel(@RequestParam("file") MultipartFile file) {
         return Result.success(questionService.importQuestions(file));
@@ -138,7 +138,7 @@ public class QuestionController {
      * 导出题目为 Excel（教师 / 管理员）。
      */
     @Operation(summary = "导出题目 Excel")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('question:list')")
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(QuestionPageReq req) {
         byte[] bytes = questionService.exportQuestions(req);
@@ -149,7 +149,7 @@ public class QuestionController {
      * 下载题库导入模板。
      */
     @Operation(summary = "下载题库导入模板")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('question:list')")
     @GetMapping("/template")
     public ResponseEntity<byte[]> template() {
         return excelResponse(questionService.buildImportTemplate(), "题库导入模板.xlsx");
@@ -159,7 +159,7 @@ public class QuestionController {
      * AI 批量生成题目（教师 / 管理员），生成结果进入待审核。
      */
     @Operation(summary = "AI 批量生成题目")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('question:create')")
     @PostMapping("/ai-generate")
     public Result<Integer> aiGenerate(@Validated @RequestBody AiBatchGenerateReq req) {
         return Result.success(questionService.aiGenerateQuestions(req));

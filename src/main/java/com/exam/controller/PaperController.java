@@ -42,7 +42,7 @@ public class PaperController {
      * 教师创建试卷（组卷）。
      */
     @Operation(summary = "教师创建试卷")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('paper:manage')")
     @PostMapping("/create")
     public Result<PaperVO> create(@Validated @RequestBody PaperCreateReq req) {
         return Result.success(paperService.createPaper(req));
@@ -52,7 +52,7 @@ public class PaperController {
      * 教师智能组卷（按题型数量从已审核题库随机抽题）。
      */
     @Operation(summary = "教师智能组卷")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('paper:manage')")
     @PostMapping("/auto-generate")
     public Result<PaperVO> autoGenerate(@Validated @RequestBody AutoPaperReq req) {
         return Result.success(paperService.autoGeneratePaper(req));
@@ -62,7 +62,7 @@ public class PaperController {
      * 教师发布试卷。
      */
     @Operation(summary = "教师发布试卷")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('paper:manage')")
     @PostMapping("/{id}/publish")
     public Result<Void> publish(@PathVariable Long id) {
         paperService.publishPaper(id);
@@ -73,7 +73,7 @@ public class PaperController {
      * 教师删除未发布试卷。
      */
     @Operation(summary = "教师删除试卷")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('paper:manage')")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         paperService.deletePaper(id);
@@ -84,7 +84,7 @@ public class PaperController {
      * 复制试卷（生成未发布副本）。
      */
     @Operation(summary = "复制试卷")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('paper:manage')")
     @PostMapping("/{id}/copy")
     public Result<PaperVO> copy(@PathVariable Long id) {
         return Result.success(paperService.copyPaper(id));
@@ -94,7 +94,7 @@ public class PaperController {
      * 修改考试安排（名称 / 开放时间 / 限时 / 重考次数）。
      */
     @Operation(summary = "修改考试安排")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('paper:manage')")
     @PutMapping("/update")
     public Result<PaperVO> update(@Validated @RequestBody PaperUpdateReq req) {
         return Result.success(paperService.updatePaper(req));
@@ -104,7 +104,7 @@ public class PaperController {
      * 教师分页查询自己的试卷。
      */
     @Operation(summary = "教师分页查询自己的试卷")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('paper:manage')")
     @GetMapping("/page")
     public Result<Page<PaperVO>> page(@RequestParam(defaultValue = "1") long pageNum,
                                       @RequestParam(defaultValue = "10") long pageSize) {

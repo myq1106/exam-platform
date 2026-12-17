@@ -31,12 +31,26 @@ import com.exam.vo.PaperStatisticsVO;
 import com.exam.vo.StudentReportVO;
 import com.exam.vo.TrendPointVO;
 import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -61,6 +75,9 @@ public class StatisticsServiceImpl implements StatisticsService {
 
     /** 及格线：得分达到总分的 60% */
     private static final BigDecimal PASS_RATIO = new BigDecimal("0.6");
+
+    /** 导出时间格式 */
+    private static final DateTimeFormatter EXPORT_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final PaperService paperService;
     private final ExamRecordService examRecordService;
@@ -136,26 +153,37 @@ public class StatisticsServiceImpl implements StatisticsService {
             throw new BusinessException("试卷不存在");
         }
         checkOwner(paper);
+        return buildRanking(paper, false);
+    }
 
-        List<ExamRecord> graded = latestAttempts(listRecordsByPaper(paperId)).stream()
-                .filter(r -> Integer.valueOf(1).equals(r.getStatus()))
-                .sorted(Comparator.comparing(ExamRecord::getTotalScore,
+    /**
+     * 组装试卷成绩列表。
+     *
+     * @param paper          试卷
+     * @param includePending 是否包含待批阅记录（导出场景需要，排名仅对已批阅记录生效）
+     */
+    private List<PaperRankingVO> buildRanking(Paper paper, boolean includePending) {
+        List<ExamRecord> records = latestAttempts(listRecordsByPaper(paper.getId())).stream()
+                .filter(r -> includePending || Integer.valueOf(1).equals(r.getStatus()))
+                .sorted(Comparator.comparing((ExamRecord r) -> Integer.valueOf(1).equals(r.getStatus()) ? 0 : 1)
+                        .thenComparing(ExamRecord::getTotalScore,
                                 Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(ExamRecord::getSubmitTime,
                                 Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
 
-        List<Long> studentIds = graded.stream().map(ExamRecord::getStudentId).distinct().toList();
+        List<Long> studentIds = records.stream().map(ExamRecord::getStudentId).distinct().toList();
         Map<Long, SysUser> users = studentIds.isEmpty() ? Map.of()
                 : sysUserService.listByIds(studentIds).stream()
                 .collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
 
-        List<PaperRankingVO> result = new ArrayList<>(graded.size());
-        for (int i = 0; i < graded.size(); i++) {
-            ExamRecord record = graded.get(i);
+        List<PaperRankingVO> result = new ArrayList<>(records.size());
+        int rank = 0;
+        for (ExamRecord record : records) {
             SysUser user = users.get(record.getStudentId());
             PaperRankingVO vo = new PaperRankingVO();
-            vo.setRank(i + 1);
+            boolean graded = Integer.valueOf(1).equals(record.getStatus());
+            vo.setRank(graded ? ++rank : null);
             vo.setStudentId(record.getStudentId());
             vo.setStudentName(user == null ? null : user.getRealName());
             vo.setStudentUsername(user == null ? null : user.getUsername());
@@ -164,6 +192,8 @@ public class StatisticsServiceImpl implements StatisticsService {
             vo.setSubjectiveScore(record.getSubjectiveScore());
             vo.setStatus(record.getStatus());
             vo.setSubmitTime(record.getSubmitTime());
+            vo.setSwitchCount(record.getSwitchCount());
+            vo.setAutoSubmit(record.getAutoSubmit());
             result.add(vo);
         }
         return result;
@@ -295,17 +325,19 @@ public class StatisticsServiceImpl implements StatisticsService {
 
     @Override
     public String exportPaperRankingCsv(Long paperId) {
-        List<PaperRankingVO> ranking = getPaperRanking(paperId);
-        StringBuilder csv = new StringBuilder("\uFEFF排名,账号,姓名,客观题得分,主观题得分,总分,状态,交卷时间\n");
+        Paper paper = requirePaperForExport(paperId);
+        List<PaperRankingVO> ranking = buildRanking(paper, true);
+        StringBuilder csv = new StringBuilder("\uFEFF排名,账号,姓名,客观题得分,主观题得分,总分,状态,违规次数,交卷时间\n");
         for (PaperRankingVO row : ranking) {
-            csv.append(row.getRank()).append(',')
+            csv.append(row.getRank() == null ? "-" : row.getRank()).append(',')
                     .append(csvCell(row.getStudentUsername())).append(',')
                     .append(csvCell(row.getStudentName())).append(',')
                     .append(csvCell(row.getObjectiveScore())).append(',')
                     .append(csvCell(row.getSubjectiveScore())).append(',')
                     .append(csvCell(row.getTotalScore())).append(',')
                     .append(Integer.valueOf(1).equals(row.getStatus()) ? "已完成" : "待批阅").append(',')
-                    .append(row.getSubmitTime() == null ? "" : row.getSubmitTime().toString())
+                    .append(row.getSwitchCount() == null ? 0 : row.getSwitchCount()).append(',')
+                    .append(row.getSubmitTime() == null ? "" : row.getSubmitTime().format(EXPORT_TIME_FORMAT))
                     .append('\n');
         }
         return csv.toString();
@@ -317,6 +349,89 @@ public class StatisticsServiceImpl implements StatisticsService {
         }
         String text = value.toString().replace("\"", "\"\"");
         return text.contains(",") || text.contains("\n") ? "\"" + text + "\"" : text;
+    }
+
+    @Override
+    public byte[] exportPaperRankingExcel(Long paperId) {
+        Paper paper = requirePaperForExport(paperId);
+        List<PaperRankingVO> ranking = buildRanking(paper, true);
+        String[] headers = {"排名", "账号", "姓名", "客观题得分", "主观题得分", "总分", "状态", "违规次数", "是否强制交卷", "交卷时间"};
+
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("成绩单");
+
+            CellStyle titleStyle = workbook.createCellStyle();
+            Font titleFont = workbook.createFont();
+            titleFont.setBold(true);
+            titleFont.setFontHeightInPoints((short) 14);
+            titleStyle.setFont(titleFont);
+            titleStyle.setAlignment(HorizontalAlignment.CENTER);
+
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font headerFont = workbook.createFont();
+            headerFont.setBold(true);
+            headerStyle.setFont(headerFont);
+            headerStyle.setAlignment(HorizontalAlignment.CENTER);
+            headerStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            Row titleRow = sheet.createRow(0);
+            Cell titleCell = titleRow.createCell(0);
+            titleCell.setCellValue((paper == null ? "试卷" : paper.getPaperName()) + " 成绩单");
+            titleCell.setCellStyle(titleStyle);
+            sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, headers.length - 1));
+
+            Row headerRow = sheet.createRow(1);
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            int rowIndex = 2;
+            for (PaperRankingVO row : ranking) {
+                Row dataRow = sheet.createRow(rowIndex++);
+                dataRow.createCell(0).setCellValue(row.getRank() == null ? "-" : String.valueOf(row.getRank()));
+                dataRow.createCell(1).setCellValue(nullToEmpty(row.getStudentUsername()));
+                dataRow.createCell(2).setCellValue(nullToEmpty(row.getStudentName()));
+                dataRow.createCell(3).setCellValue(toDouble(row.getObjectiveScore()));
+                dataRow.createCell(4).setCellValue(toDouble(row.getSubjectiveScore()));
+                dataRow.createCell(5).setCellValue(toDouble(row.getTotalScore()));
+                dataRow.createCell(6).setCellValue(Integer.valueOf(1).equals(row.getStatus()) ? "已完成" : "待批阅");
+                dataRow.createCell(7).setCellValue(row.getSwitchCount() == null ? 0 : row.getSwitchCount());
+                dataRow.createCell(8).setCellValue(Integer.valueOf(1).equals(row.getAutoSubmit()) ? "是" : "否");
+                dataRow.createCell(9).setCellValue(row.getSubmitTime() == null ? ""
+                        : row.getSubmitTime().format(EXPORT_TIME_FORMAT));
+            }
+
+            for (int i = 0; i < headers.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+            workbook.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new BusinessException("导出成绩 Excel 失败：" + e.getMessage());
+        }
+    }
+
+    private String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    /**
+     * 导出前校验试卷存在且当前用户有权限。
+     */
+    private Paper requirePaperForExport(Long paperId) {
+        Paper paper = paperService.getById(paperId);
+        if (paper == null) {
+            throw new BusinessException("试卷不存在");
+        }
+        checkOwner(paper);
+        return paper;
+    }
+
+    private double toDouble(BigDecimal value) {
+        return value == null ? 0D : value.doubleValue();
     }
 
     /**

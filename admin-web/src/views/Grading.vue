@@ -7,7 +7,8 @@
           <el-option v-for="p in papers" :key="p.id" :label="p.paperName" :value="p.id" />
         </el-select>
         <el-button type="warning" :disabled="!paperId" :loading="gradingAll" @click="onAutoGradePaper">整卷一键批阅</el-button>
-        <el-button :disabled="!paperId" :loading="exporting" @click="onExportScores">导出成绩</el-button>
+        <el-button :disabled="!paperId" :loading="exporting" @click="onExportScores">导出 CSV</el-button>
+        <el-button type="success" :disabled="!paperId" :loading="exportingExcel" @click="onExportExcel">导出 Excel</el-button>
         <el-button @click="loadRecords">刷新</el-button>
       </div>
 
@@ -21,6 +22,15 @@
         <el-table-column label="状态" width="100">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'warning'">{{ RECORD_STATUS_MAP[row.status] }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="违规" width="120">
+          <template #default="{ row }">
+            <el-tag v-if="row.autoSubmit === 1" type="danger" size="small">强制交卷</el-tag>
+            <el-tag v-else-if="(row.switchCount || 0) > 0" :type="row.switchCount >= 3 ? 'danger' : 'warning'" size="small">
+              切屏 {{ row.switchCount }} 次
+            </el-tag>
+            <span v-else class="muted">无</span>
           </template>
         </el-table-column>
         <el-table-column prop="submitTime" label="交卷时间" width="170" />
@@ -44,6 +54,10 @@
         <el-descriptions-item label="客观分">{{ detail.objectiveScore }}</el-descriptions-item>
         <el-descriptions-item label="主观分">{{ detail.subjectiveScore }}</el-descriptions-item>
         <el-descriptions-item label="总分">{{ detail.totalScore }}</el-descriptions-item>
+        <el-descriptions-item label="违规次数">
+          <el-tag v-if="detail.autoSubmit === 1" type="danger" size="small">强制交卷（{{ detail.switchCount || 0 }} 次）</el-tag>
+          <span v-else>{{ detail.switchCount || 0 }} 次</span>
+        </el-descriptions-item>
       </el-descriptions>
 
       <div v-for="q in detail.questions || []" :key="q.id" class="question-item">
@@ -87,7 +101,8 @@ import {
   gradeRecord,
   autoGradeRecord,
   autoGradePaper,
-  exportPaperScores
+  exportPaperScores,
+  exportPaperScoresExcel
 } from '@/api'
 import { QUESTION_TYPE_MAP, RECORD_STATUS_MAP } from '@/utils/constants'
 
@@ -99,6 +114,7 @@ const gradeVisible = ref(false)
 const saving = ref(false)
 const gradingAll = ref(false)
 const exporting = ref(false)
+const exportingExcel = ref(false)
 const autoGradingId = ref(null)
 const detail = reactive({})
 
@@ -187,6 +203,28 @@ async function onExportScores() {
   } finally {
     exporting.value = false
   }
+}
+
+async function onExportExcel() {
+  if (!paperId.value) return ElMessage.warning('请先选择试卷')
+  exportingExcel.value = true
+  try {
+    const blob = await exportPaperScoresExcel(paperId.value)
+    downloadBlob(blob, `成绩_${currentPaperName.value || paperId.value}.xlsx`)
+  } finally {
+    exportingExcel.value = false
+  }
+}
+
+function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 </script>
 

@@ -68,6 +68,14 @@ export const getLearningCourse = (courseId) => request.get(`/learning/course/${c
 export const reportLearningProgress = (data) => request.post('/learning/progress', data)
 export const getStudyDuration = (days = 7) => request.get('/learning/duration', { params: { days } })
 
+// ---------- 学习任务 / 学习计划 ----------
+export const listLessonTasks = (courseId) => request.get('/lesson-task/list', { params: { courseId } })
+export const saveLessonTask = (data) => request.post('/lesson-task/save', data)
+export const deleteLessonTask = (id) => request.delete(`/lesson-task/${id}`)
+export const getTodayStudyPlan = () => request.get('/study-plan/today')
+export const getRecentStudyPlans = (days = 7) => request.get('/study-plan/recent', { params: { days } })
+export const saveStudyPlan = (data) => request.post('/study-plan/save', data)
+
 // ---------- 学习成长 ----------
 export const checkInApi = () => request.post('/growth/check-in')
 export const getMyPointsApi = () => request.get('/growth/my')
@@ -158,6 +166,8 @@ export const getClassStatistics = (classId) => request.get(`/statistics/class/${
 export const getStudentReport = (studentId) => request.get(`/statistics/student/${studentId}`)
 export const getStudentTrend = (studentId, days = 14) => request.get(`/statistics/student/${studentId}/trend`, { params: { days } })
 export const exportPaperScores = (paperId) => request.get(`/statistics/paper/${paperId}/export`)
+export const exportPaperScoresExcel = (paperId) =>
+  request.get(`/statistics/paper/${paperId}/export-xlsx`, { responseType: 'blob' })
 
 // ---------- 消息通知 ----------
 export const pageNotifications = (params) => request.get('/notification/page', { params })

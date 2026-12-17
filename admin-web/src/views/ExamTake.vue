@@ -8,6 +8,9 @@
         <el-tag v-else type="danger" size="small">考试</el-tag>
       </div>
       <div class="head-right">
+        <el-tag v-if="!isPractice" size="small" :type="switchCount >= 3 ? 'danger' : 'info'">
+          违规 {{ switchCount }}/{{ MAX_SWITCH }}
+        </el-tag>
         <span class="progress">已答 {{ answeredCount }} / {{ questions.length }}</span>
         <span v-if="remainingText" class="timer" :class="{ urgent: remainingSeconds <= 60 }">{{ remainingText }}</span>
         <el-button type="primary" :loading="submitting" @click="onSubmit">交卷</el-button>
@@ -62,6 +65,10 @@
         <el-icon class="result-icon"><CircleCheck /></el-icon>
         <div class="result-score">{{ result?.totalScore ?? '-' }} 分</div>
         <div class="result-tip">{{ result?.status === 1 ? '已完成批阅' : '主观题待教师批阅' }}</div>
+        <div v-if="submitReason === 'violation'" class="result-warn">
+          因累计离开考试页面 {{ switchCount }} 次，系统已自动交卷
+        </div>
+        <div v-else-if="submitReason === 'timeout'" class="result-warn">考试时间结束，系统已自动交卷</div>
       </div>
       <template #footer>
         <el-button @click="finish">返回列表</el-button>
@@ -83,6 +90,9 @@ const router = useRouter()
 const paperId = Number(route.params.paperId)
 const isPractice = route.query.practice === '1'
 
+/** 允许离开考试页面的最大次数，超过后强制交卷 */
+const MAX_SWITCH = 5
+
 const paper = ref({})
 const questions = ref([])
 const answers = reactive({})
@@ -90,6 +100,11 @@ const loading = ref(false)
 const submitting = ref(false)
 const result = ref(null)
 const resultVisible = ref(false)
+
+/** 防作弊：切屏/失焦次数与交卷原因 */
+const switchCount = ref(0)
+const submitReason = ref('')
+let lastSwitchAt = 0
 
 const remainingSeconds = ref(0)
 let timer = null
@@ -102,8 +117,14 @@ const remainingText = computed(() => {
   return `剩余 ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 })
 
-onMounted(load)
-onBeforeUnmount(() => clearInterval(timer))
+onMounted(async () => {
+  await load()
+  startAntiCheat()
+})
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  stopAntiCheat()
+})
 
 async function load() {
   loading.value = true
@@ -133,9 +154,67 @@ function startTimer(detail) {
     if (remainingSeconds.value <= 0) {
       clearInterval(timer)
       ElMessage.warning('考试时间已结束，正在自动交卷')
+      if (submitReason.value !== 'violation') {
+        submitReason.value = 'timeout'
+      }
       submit()
     }
   }, 1000)
+}
+
+/**
+ * 开启防作弊监测：非练习卷时统计切屏 / 离开页面次数，超过阈值强制交卷。
+ */
+function startAntiCheat() {
+  if (isPractice) return
+  ElMessageBox.alert(
+    `本场考试将记录切屏 / 离开页面的次数。累计离开考试页面 ${MAX_SWITCH} 次，系统将自动交卷且不可恢复，请保持考试页面处于前台。`,
+    '考前须知',
+    {
+      confirmButtonText: '开始答题',
+      type: 'warning',
+      showClose: false,
+      closeOnClickModal: false,
+      closeOnPressEscape: false
+    }
+  ).then(() => {
+    // 确认须知后才开始统计，避免弹窗期间的失焦被误判
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('blur', onWindowBlur)
+  }).catch(() => {})
+}
+
+function stopAntiCheat() {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  window.removeEventListener('blur', onWindowBlur)
+}
+
+function onVisibilityChange() {
+  if (document.hidden) {
+    handleSwitch()
+  }
+}
+
+function onWindowBlur() {
+  // 页面已隐藏时由 visibilitychange 统计，避免重复计数
+  if (!document.hidden) {
+    handleSwitch()
+  }
+}
+
+function handleSwitch() {
+  if (isPractice || submitting.value || resultVisible.value) return
+  const now = Date.now()
+  if (now - lastSwitchAt < 1000) return
+  lastSwitchAt = now
+  switchCount.value += 1
+  if (switchCount.value >= MAX_SWITCH) {
+    ElMessage.error(`已累计 ${switchCount.value} 次离开考试页面，系统将自动交卷`)
+    submitReason.value = 'violation'
+    submit()
+    return
+  }
+  ElMessage.warning(`检测到离开考试页面（第 ${switchCount.value}/${MAX_SWITCH} 次），请注意考试纪律`)
 }
 
 function parseOptions(options) {
@@ -176,6 +255,8 @@ async function submit() {
   try {
     const payload = {
       paperId,
+      switchCount: switchCount.value,
+      autoSubmit: submitReason.value === 'violation' ? 1 : 0,
       answers: questions.value.map((question) => {
         const value = answers[question.questionId]
         const answer = Array.isArray(value) ? value.join(',') : String(value || '').trim()
@@ -235,4 +316,5 @@ function goBack() {
 .result-icon { font-size: 44px; color: #67c23a; }
 .result-score { font-size: 30px; font-weight: 700; margin: 8px 0 4px; color: #303133; }
 .result-tip { color: #909399; font-size: 13px; }
+.result-warn { margin-top: 10px; color: #f56c6c; font-size: 13px; font-weight: 600; }
 </style>

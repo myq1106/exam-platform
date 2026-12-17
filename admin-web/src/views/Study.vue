@@ -27,6 +27,34 @@
       </div>
     </el-card>
 
+    <el-card shadow="never" class="plan-card">
+      <div class="plan-main">
+        <div class="plan-info">
+          <div class="plan-title">
+            今日学习计划
+            <el-tag v-if="plan.achieved" size="small" type="success">已达标</el-tag>
+          </div>
+          <div class="plan-sub">
+            已学 <b>{{ plan.studiedMinutes || 0 }}</b> 分钟 / 目标
+            <b>{{ plan.targetMinutes || 0 }}</b> 分钟
+            <span v-if="plan.remark" class="plan-remark">· {{ plan.remark }}</span>
+          </div>
+          <el-progress
+            class="plan-bar"
+            :percentage="plan.progressPercent || 0"
+            :status="plan.achieved ? 'success' : undefined"
+            :stroke-width="10"
+          />
+        </div>
+        <div class="plan-editor">
+          <el-input-number v-model="targetMinutes" :min="0" :max="1440" :step="10" />
+          <span class="plan-unit">分钟</span>
+          <el-input v-model="planRemark" placeholder="备注（可选）" clearable style="width: 150px" />
+          <el-button type="primary" :loading="planSaving" @click="onSavePlan">保存目标</el-button>
+        </div>
+      </div>
+    </el-card>
+
     <div class="toolbar">
       <el-input v-model="keyword" placeholder="搜索课程名称" clearable style="width: 240px" />
       <el-button type="primary" @click="load">刷新</el-button>
@@ -65,12 +93,18 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { getStudyDuration, myLearningCourses } from '@/api'
+import { ElMessage } from 'element-plus'
+import { getStudyDuration, getTodayStudyPlan, myLearningCourses, saveStudyPlan } from '@/api'
 
 const list = ref([])
 const duration = ref({ totalSeconds: 0, todaySeconds: 0, trend: [] })
 const loading = ref(false)
 const keyword = ref('')
+
+const plan = ref({ targetMinutes: 0, studiedMinutes: 0, progressPercent: 0, achieved: false, remark: '' })
+const targetMinutes = ref(30)
+const planRemark = ref('')
+const planSaving = ref(false)
 
 const filteredList = computed(() => {
   const kw = keyword.value.trim()
@@ -84,14 +118,33 @@ onMounted(load)
 async function load() {
   loading.value = true
   try {
-    const [courses, dur] = await Promise.all([
+    const [courses, dur, todayPlan] = await Promise.all([
       myLearningCourses(),
-      getStudyDuration(7).catch(() => null)
+      getStudyDuration(7).catch(() => null),
+      getTodayStudyPlan().catch(() => null)
     ])
     list.value = courses || []
     if (dur) duration.value = dur
+    if (todayPlan) applyPlan(todayPlan)
   } finally {
     loading.value = false
+  }
+}
+
+function applyPlan(data) {
+  plan.value = data
+  targetMinutes.value = data.targetMinutes || 30
+  planRemark.value = data.remark || ''
+}
+
+async function onSavePlan() {
+  planSaving.value = true
+  try {
+    const data = await saveStudyPlan({ targetMinutes: targetMinutes.value || 0, remark: planRemark.value })
+    applyPlan(data)
+    ElMessage.success('学习目标已保存')
+  } finally {
+    planSaving.value = false
   }
 }
 
@@ -119,6 +172,16 @@ function coverStyle(course) {
 .hero-stat .num { font-size: 26px; font-weight: 700; }
 .hero-stat .label { font-size: 12px; color: rgba(255, 255, 255, 0.75); margin-top: 4px; }
 .toolbar { display: flex; gap: 10px; }
+.plan-card { border-radius: 12px; border-left: 4px solid #409eff; }
+.plan-main { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.plan-info { flex: 1; min-width: 280px; }
+.plan-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: #303133; }
+.plan-sub { color: #606266; font-size: 13px; margin: 8px 0; }
+.plan-sub b { color: #409eff; }
+.plan-remark { color: #909399; }
+.plan-bar { max-width: 560px; }
+.plan-editor { display: flex; align-items: center; gap: 8px; }
+.plan-unit { color: #909399; font-size: 13px; }
 .course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .course-card { border-radius: 10px; overflow: hidden; }
 .cover { height: 96px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; color: #fff; }

@@ -41,7 +41,7 @@ public class AnswerController {
      * 学生交卷（客观题自动判分，主观题待批阅）。
      */
     @Operation(summary = "学生交卷")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:submit')")
     @PostMapping("/submit")
     public Result<AnswerRecordVO> submit(@Validated @RequestBody AnswerSubmitReq req) {
         return Result.success(examRecordService.submitPaper(req));
@@ -51,7 +51,7 @@ public class AnswerController {
      * 学生分页查询自己的答题记录。
      */
     @Operation(summary = "学生查询自己的答题记录")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:submit')")
     @GetMapping("/mine")
     public Result<Page<AnswerRecordVO>> mine(@RequestParam(defaultValue = "1") long pageNum,
                                              @RequestParam(defaultValue = "10") long pageSize) {
@@ -62,7 +62,7 @@ public class AnswerController {
      * 学生查看自己的答题记录详情。
      */
     @Operation(summary = "学生查看答题记录详情")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:submit')")
     @GetMapping("/mine/{recordId}")
     public Result<AnswerDetailVO> myDetail(@PathVariable Long recordId) {
         return Result.success(examRecordService.getMyRecordDetail(recordId));
@@ -72,7 +72,7 @@ public class AnswerController {
      * 教师查看某试卷下的答题记录列表。
      */
     @Operation(summary = "教师查看试卷答题记录列表")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:grade')")
     @GetMapping("/paper/{paperId}/records")
     public Result<List<AnswerRecordVO>> paperRecords(@PathVariable Long paperId) {
         return Result.success(examRecordService.listPaperRecords(paperId));
@@ -82,7 +82,7 @@ public class AnswerController {
      * 教师查看答题记录详情（用于批阅）。
      */
     @Operation(summary = "教师查看答题记录详情")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:grade')")
     @GetMapping("/record/{recordId}")
     public Result<AnswerDetailVO> recordDetail(@PathVariable Long recordId) {
         return Result.success(examRecordService.getRecordDetailForGrade(recordId));
@@ -92,7 +92,7 @@ public class AnswerController {
      * 教师批阅主观题。
      */
     @Operation(summary = "教师批阅主观题")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:grade')")
     @PostMapping("/record/{recordId}/grade")
     public Result<Void> grade(@PathVariable Long recordId, @Validated @RequestBody GradeReq req) {
         examRecordService.gradeSubjective(recordId, req);
@@ -103,7 +103,7 @@ public class AnswerController {
      * 学生查看自己的错题本。
      */
     @Operation(summary = "学生查看错题本")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:submit')")
     @GetMapping("/wrong")
     public Result<List<WrongQuestionVO>> wrongQuestions() {
         return Result.success(examRecordService.listWrongQuestions());
@@ -113,7 +113,7 @@ public class AnswerController {
      * 教师一键批阅单条答题记录（剩余主观题按满分）。
      */
     @Operation(summary = "一键批阅答题记录")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:grade')")
     @PostMapping("/record/{recordId}/auto-grade")
     public Result<Integer> autoGradeRecord(@PathVariable Long recordId) {
         return Result.success(examRecordService.autoGradeRecord(recordId));
@@ -123,7 +123,7 @@ public class AnswerController {
      * 教师批量批阅整张试卷（所有待批阅主观题按满分）。
      */
     @Operation(summary = "批量批阅整张试卷")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:grade')")
     @PostMapping("/paper/{paperId}/auto-grade")
     public Result<Integer> autoGradePaper(@PathVariable Long paperId) {
         return Result.success(examRecordService.autoGradePaper(paperId));
@@ -133,7 +133,7 @@ public class AnswerController {
      * 教师使用 AI 智能批阅单条答题记录的主观题（调用 ai-service 评分并落库）。
      */
     @Operation(summary = "AI 智能批阅主观题")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('answer:grade')")
     @PostMapping("/record/{recordId}/ai-grade")
     public Result<List<SubjectiveGradeVO>> aiGrade(@PathVariable Long recordId) {
         return Result.success(examRecordService.aiGradeSubjective(recordId));

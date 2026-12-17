@@ -10,6 +10,9 @@ import com.exam.vo.TrendPointVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -36,7 +41,7 @@ public class StatisticsController {
      * 教师查看某试卷的学情统计。
      */
     @Operation(summary = "试卷学情统计")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('statistics:view')")
     @GetMapping("/paper/{paperId}")
     public Result<PaperStatisticsVO> paper(@PathVariable Long paperId) {
         return Result.success(statisticsService.getPaperStatistics(paperId));
@@ -46,7 +51,7 @@ public class StatisticsController {
      * 教师查看某试卷的成绩排名。
      */
     @Operation(summary = "试卷成绩排名")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('statistics:view')")
     @GetMapping("/paper/{paperId}/ranking")
     public Result<List<PaperRankingVO>> ranking(@PathVariable Long paperId) {
         return Result.success(statisticsService.getPaperRanking(paperId));
@@ -56,7 +61,7 @@ public class StatisticsController {
      * 教师查看某班级的整体学情。
      */
     @Operation(summary = "班级整体学情")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('statistics:view')")
     @GetMapping("/class/{classId}")
     public Result<ClassStatisticsVO> classStatistics(@PathVariable Long classId) {
         return Result.success(statisticsService.getClassStatistics(classId));
@@ -87,10 +92,27 @@ public class StatisticsController {
      * 导出试卷成绩排名 CSV。
      */
     @Operation(summary = "导出试卷成绩 CSV")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('statistics:export')")
     @GetMapping("/paper/{paperId}/export")
     public Result<String> exportScores(@PathVariable Long paperId) {
         return Result.success(statisticsService.exportPaperRankingCsv(paperId));
+    }
+
+    /**
+     * 导出试卷成绩 Excel（含排名、得分、状态与违规次数）。
+     */
+    @Operation(summary = "导出试卷成绩 Excel")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('statistics:export')")
+    @GetMapping("/paper/{paperId}/export-xlsx")
+    public ResponseEntity<byte[]> exportScoresExcel(@PathVariable Long paperId) {
+        byte[] data = statisticsService.exportPaperRankingExcel(paperId);
+        String fileName = "成绩_" + paperId + ".xlsx";
+        String encoded = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encoded)
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(data);
     }
 
     /**

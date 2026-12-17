@@ -25,7 +25,8 @@ public interface ExamRecordMapper extends BaseMapper<ExamRecord> {
             "er.student_id AS studentId, u.real_name AS studentName, u.username AS studentUsername, " +
             "er.total_score AS totalScore, er.objective_score AS objectiveScore, " +
             "er.subjective_score AS subjectiveScore, er.status, " +
-            "er.submit_time AS submitTime, er.graded_time AS gradedTime " +
+            "er.submit_time AS submitTime, er.graded_time AS gradedTime, " +
+            "er.switch_count AS switchCount, er.auto_submit AS autoSubmit " +
             "FROM exam_record er " +
             "LEFT JOIN paper p ON er.paper_id = p.id " +
             "LEFT JOIN sys_user u ON er.student_id = u.id " +

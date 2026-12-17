@@ -5,7 +5,13 @@
         <h2>{{ greeting }}，{{ auth.user?.realName || auth.user?.username }}</h2>
         <p>{{ subtitle }}</p>
       </div>
-      <el-tag :type="roleTagType" effect="dark" size="large">{{ roleText }}工作台</el-tag>
+      <div class="welcome-right">
+        <el-tag :type="roleTagType" effect="dark" size="large">{{ roleText }}工作台</el-tag>
+        <div class="update-row">
+          <span>{{ lastUpdated ? `更新于 ${lastUpdated}` : '数据加载中' }} · 每 30 秒自动刷新</span>
+          <el-button link class="refresh-btn" :loading="refreshing" @click="load(true)">立即刷新</el-button>
+        </div>
+      </div>
     </div>
 
     <el-card v-if="isStudent" shadow="never" class="panel quick-panel">
@@ -118,9 +124,14 @@ import { PAPER_TYPE_MAP, RECORD_STATUS_MAP } from '@/utils/constants'
 const auth = useAuthStore()
 const router = useRouter()
 const loading = ref(false)
+const refreshing = ref(false)
 const overview = ref({})
 const chartRef = ref(null)
+const lastUpdated = ref('')
 let chart = null
+let autoTimer = null
+
+const REFRESH_INTERVAL = 30000
 
 const quickEntries = [
   { label: '每日一练', icon: 'Calendar', action: 'daily' },
@@ -152,11 +163,15 @@ const subtitle = computed(() => {
 
 onMounted(() => {
   load()
+  startAutoRefresh()
   window.addEventListener('resize', resizeChart)
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
 onBeforeUnmount(() => {
+  stopAutoRefresh()
   window.removeEventListener('resize', resizeChart)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   chart?.dispose()
   chart = null
 })
@@ -165,10 +180,31 @@ function resizeChart() {
   chart?.resize()
 }
 
-async function load() {
-  loading.value = true
+function startAutoRefresh() {
+  stopAutoRefresh()
+  autoTimer = setInterval(() => {
+    // 页面隐藏时暂停刷新，回到页面时立即补一次
+    if (!document.hidden) load(true)
+  }, REFRESH_INTERVAL)
+}
+
+function stopAutoRefresh() {
+  if (autoTimer) {
+    clearInterval(autoTimer)
+    autoTimer = null
+  }
+}
+
+function onVisibilityChange() {
+  if (!document.hidden) load(true)
+}
+
+async function load(silent = false) {
+  if (silent) refreshing.value = true
+  else loading.value = true
   try {
     overview.value = await getDashboardOverview()
+    lastUpdated.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
     await nextTick()
     setTimeout(() => {
       renderChart()
@@ -176,6 +212,7 @@ async function load() {
     }, 60)
   } finally {
     loading.value = false
+    refreshing.value = false
   }
 }
 
@@ -225,6 +262,9 @@ async function onQuick(item) {
   background: linear-gradient(120deg, #1d3b63, #2b5876); color: #fff; border-radius: 10px; padding: 20px 24px; }
 .welcome h2 { margin: 0 0 6px; font-size: 20px; }
 .welcome p { margin: 0; color: #c9d8ea; font-size: 13px; }
+.welcome-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.update-row { display: flex; align-items: center; gap: 10px; color: #c9d8ea; font-size: 12px; }
+.refresh-btn { color: #d6e4f5; font-size: 12px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 .metric-card { border-radius: 10px; }
 .metric-label { color: #909399; font-size: 13px; }

@@ -48,6 +48,12 @@ public class ExamRecord implements Serializable {
     /** 批阅完成时间 */
     private LocalDateTime gradedTime;
 
+    /** 考试中切屏 / 失焦次数（防作弊监测） */
+    private Integer switchCount;
+
+    /** 是否因违规被强制交卷：0 否 1 是 */
+    private Integer autoSubmit;
+
     /** 创建时间 */
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;

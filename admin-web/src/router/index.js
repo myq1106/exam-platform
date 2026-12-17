@@ -8,6 +8,7 @@ const ALL = ['ADMIN', 'TEACHER', 'STUDENT']
 
 const routes = [
   { path: '/login', component: () => import('@/views/Login.vue') },
+  { path: '/transcript/:recordId', component: () => import('@/views/Transcript.vue'), meta: { title: '成绩单', roles: STUDENT } },
   {
     path: '/',
     component: Layout,
@@ -59,17 +60,32 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  let user = null
+  try {
+    user = JSON.parse(localStorage.getItem('user') || 'null')
+  } catch {
+    user = null
+  }
   const token = localStorage.getItem('token')
-  if (to.path !== '/login' && !token) return '/login'
-  if (to.path === '/login' && token) return '/dashboard'
+  const userRoles = user?.roles || []
+
+  // 未登录或本地登录信息不完整（如旧版本残留 token）：清理后进入登录页
+  if (!token || !userRoles.length) {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    return to.path === '/login' ? true : '/login'
+  }
+  if (to.path === '/login') return '/dashboard'
 
   const roles = to.meta?.roles
-  if (roles && roles.length) {
-    const user = JSON.parse(localStorage.getItem('user') || 'null')
-    const userRoles = user?.roles || []
-    if (!roles.some((role) => userRoles.includes(role))) {
-      return '/dashboard'
+  if (roles && roles.length && !roles.some((role) => userRoles.includes(role))) {
+    // 返回目标仍无权限时避免无限重定向，直接退出到登录页
+    if (to.path === '/dashboard') {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      return '/login'
     }
+    return '/dashboard'
   }
   return true
 })

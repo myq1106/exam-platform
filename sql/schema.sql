@@ -230,6 +230,8 @@ CREATE TABLE exam_record (
     status           INT            NOT NULL DEFAULT 0 COMMENT '状态：0 待批阅 1 已完成',
     submit_time      DATETIME       DEFAULT NULL COMMENT '交卷时间',
     graded_time      DATETIME       DEFAULT NULL COMMENT '批阅完成时间',
+    switch_count     INT            NOT NULL DEFAULT 0 COMMENT '考试中切屏 / 失焦次数（防作弊）',
+    auto_submit      TINYINT        NOT NULL DEFAULT 0 COMMENT '是否因违规被强制交卷：0 否 1 是',
     create_time      DATETIME       DEFAULT NULL COMMENT '创建时间',
     update_time      DATETIME       DEFAULT NULL COMMENT '更新时间',
     PRIMARY KEY (id),
@@ -439,6 +441,36 @@ CREATE TABLE study_duration_log (
     KEY idx_duration_user_date (user_id, study_date)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '学习时长流水表';
 
+DROP TABLE IF EXISTS lesson_task;
+CREATE TABLE lesson_task (
+    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '任务 id',
+    course_id       BIGINT       NOT NULL COMMENT '课程 id（course.id）',
+    lesson_id       BIGINT       NOT NULL COMMENT '课时 id（course_lesson.id）',
+    required        TINYINT      NOT NULL DEFAULT 1 COMMENT '是否必修：1 必修 0 选学',
+    suggest_minutes INT          NOT NULL DEFAULT 0 COMMENT '建议学习时长（分钟）',
+    deadline        DATETIME     DEFAULT NULL COMMENT '截止时间',
+    sort_order      INT          NOT NULL DEFAULT 0 COMMENT '排序',
+    create_time     DATETIME     DEFAULT NULL COMMENT '创建时间',
+    update_time     DATETIME     DEFAULT NULL COMMENT '更新时间',
+    deleted         TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+    PRIMARY KEY (id),
+    KEY idx_task_course (course_id),
+    KEY idx_task_lesson (lesson_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '课时学习任务表';
+
+DROP TABLE IF EXISTS study_plan;
+CREATE TABLE study_plan (
+    id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '计划 id',
+    user_id        BIGINT       NOT NULL COMMENT '学生 id（sys_user.id）',
+    plan_date      DATE         NOT NULL COMMENT '计划日期',
+    target_minutes INT          NOT NULL DEFAULT 0 COMMENT '目标学习时长（分钟）',
+    remark         VARCHAR(255) DEFAULT NULL COMMENT '计划备注',
+    create_time    DATETIME     DEFAULT NULL COMMENT '创建时间',
+    update_time    DATETIME     DEFAULT NULL COMMENT '更新时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_plan_user_date (user_id, plan_date)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '学生学习计划表';
+
 -- ---------------------------------------------------------------------
 -- 10. 学习成长：积分账户 / 积分流水 / 成就
 -- ---------------------------------------------------------------------
@@ -518,7 +550,10 @@ INSERT INTO sys_permission (id, perm_name, perm_key, type, parent_id) VALUES
     (6, '试卷管理', 'paper:manage', 2, NULL),
     (7, '学生答题', 'answer:submit', 2, NULL),
     (8, '教师阅卷', 'answer:grade', 2, NULL),
-    (9, '学情统计', 'statistics:view', 2, NULL);
+    (9, '学情统计', 'statistics:view', 2, NULL),
+    (10, '学习任务管理', 'lesson-task:manage', 2, NULL),
+    (11, '学习计划', 'study-plan:use', 2, NULL),
+    (12, '成绩导出', 'statistics:export', 2, NULL);
 
 -- 用户（密码均为 123456，BCrypt 加密）
 INSERT INTO sys_user (id, username, password, real_name, phone, email, status) VALUES
@@ -533,9 +568,9 @@ INSERT INTO sys_user_role (user_id, role_id) VALUES (1, 1), (2, 2), (3, 3), (4, 
 
 -- 角色-权限
 INSERT INTO sys_role_permission (role_id, permission_id) VALUES
-    (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (1, 8), (1, 9),
-    (2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (2, 6), (2, 8), (2, 9),
-    (3, 7);
+    (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (1, 8), (1, 9), (1, 10), (1, 11), (1, 12),
+    (2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (2, 6), (2, 8), (2, 9), (2, 10), (2, 12),
+    (3, 7), (3, 11);
 
 -- 班级
 INSERT INTO class_info (id, class_name, teacher_id, description, invite_code, status) VALUES
@@ -633,7 +668,7 @@ INSERT INTO question (id, title, question_type, difficulty, knowledge_id, option
 
 -- 试卷（已发布）及其多班级关联、题目
 INSERT INTO paper (id, paper_name, teacher_id, class_id, paper_type, start_time, end_time, limit_minutes, allow_retake, max_attempts, total_score, status, source, deleted) VALUES
-    (1, 'Java 基础单元测验', 2, 1, 2, '2026-01-01 00:00:00', '2026-12-31 23:59:59', 60, 0, 1, 40.00, 1, 0, 0);
+    (1, 'Java 基础单元测验', 2, 1, 2, DATE_SUB(NOW(), INTERVAL 10 MINUTE), DATE_ADD(NOW(), INTERVAL 7 DAY), 120, 0, 1, 40.00, 1, 0, 0);
 
 INSERT INTO paper_class (paper_id, class_id) VALUES (1, 1);
 
@@ -650,11 +685,24 @@ INSERT INTO homework (id, title, content, class_id, teacher_id, deadline, total_
 -- 课程课时（挂在课程 1「Java 程序设计」下）
 INSERT INTO course_lesson (course_id, knowledge_id, title, type, video_url, content, duration, sort_order, status) VALUES
     (1, 1, 'Java 基础导学：环境搭建与第一个程序', 2, NULL,
-     '<p>本节介绍 JDK 的安装与第一个 Java 程序的编写，帮助零基础同学快速上手。</p><ul><li>安装 JDK 并配置环境变量</li><li>理解 javac 与 java 命令</li><li>编写并运行 Hello World</li></ul>', 0, 1, 1),
-    (1, 1, '面向对象三大特性精讲', 1, 'https://media.w3.org/2010/05/sintel/trailer.mp4', NULL, 52, 2, 1),
-    (1, 2, '常用数据结构与算法入门', 1, 'https://media.w3.org/2010/05/sintel/trailer.mp4', NULL, 61, 3, 1),
+     '<h3>学习目标</h3><ul><li>理解 JDK、JRE、JVM 三者的区别与联系</li><li>完成 JDK 安装与环境变量配置</li><li>独立编写、编译并运行第一个 Java 程序</li></ul><h3>一、JDK、JRE 与 JVM</h3><p>JVM 是 Java 虚拟机，负责执行编译后的字节码，是 Java 实现跨平台的基石；JRE 是 Java 运行环境，包含 JVM 与核心类库，只能运行程序；JDK 是 Java 开发工具包，在 JRE 之上还提供 javac 编译器、javadoc 文档工具、jdb 调试器等。结论很简单：做开发装 JDK，只运行程序装 JRE 即可。</p><h3>二、安装 JDK</h3><ol><li>从 Oracle 官网或 OpenJDK 发行版下载对应操作系统的 JDK 安装包，建议选择 JDK 17 或更高版本。</li><li>运行安装程序，安装路径尽量不要包含空格和中文，例如安装到 D:/dev/jdk17。</li><li>安装完成后打开命令行，执行 java -version 与 javac -version，能输出版本号说明安装成功。</li></ol><h3>三、配置环境变量</h3><ul><li>新建系统变量 JAVA_HOME，值为 JDK 安装目录，例如 D:/dev/jdk17。</li><li>编辑 Path 变量，新增一项 %JAVA_HOME%/bin，让系统能找到 java 与 javac 命令。</li><li>重新打开命令行窗口使配置生效，再次执行 java -version 验证。</li></ul><h3>四、第一个 Java 程序</h3><p>新建文件 HelloWorld.java，注意文件名必须与类名完全一致，包括大小写：</p><pre>public class HelloWorld {
+    public static void main(String[] args) {
+        System.out.println("Hello, Java!");
+    }
+}</pre><p>代码结构说明：public class 声明一个公开类；main 方法是程序入口，签名固定为 public static void main(String[] args)；System.out.println 向控制台输出一行文本。</p><h3>五、编译与运行</h3><ol><li>在文件所在目录打开命令行，执行 javac HelloWorld.java，生成 HelloWorld.class 字节码文件。</li><li>执行 java HelloWorld，注意这里不加 .class 后缀，控制台输出 Hello, Java! 即表示成功。</li></ol><h3>六、常见问题</h3><ul><li>提示 javac 不是内部或外部命令：Path 未配置正确，检查 %JAVA_HOME%/bin 是否加入。</li><li>提示找不到或无法加载主类：类名与文件名不一致，或运行时多写了 .class 后缀。</li><li>中文乱码：源码文件编码与控制台编码不一致，统一使用 UTF-8 即可。</li></ul><h3>七、小结</h3><p>本节完成了 Java 开发环境从零到可用的全过程。理解 JDK 与 JVM 的关系，掌握环境变量配置，能够独立写出并运行第一个程序，是后续学习面向对象、集合与数据库编程的前提。</p><h3>课后练习</h3><ul><li>修改程序，输出自己的姓名、班级与学号。</li><li>尝试故意写错类名或去掉分号，观察编译器的报错信息并理解其含义。</li></ul>', 0, 1, 1),
+    (1, 1, '面向对象三大特性精讲', 1, '/uploads/videos/demo-course.mp4', NULL, 52, 2, 1),
+    (1, 2, '常用数据结构与算法入门', 1, '/uploads/videos/demo-course.mp4', NULL, 61, 3, 1),
     (1, 3, '关系数据库与 SQL 基础', 2, NULL,
-     '<p>掌握关系数据库基本概念与常用 SQL 语句。</p><ul><li>表、行、列与主外键</li><li>SELECT / INSERT / UPDATE / DELETE</li><li>事务与 ACID</li></ul>', 0, 4, 1);
+     '<h3>学习目标</h3><ul><li>理解关系数据库中的库、表、行、列等基本概念</li><li>掌握主键、外键与常用数据类型的使用场景</li><li>能够编写常用的查询与增删改语句，并理解事务的 ACID 特性</li></ul><h3>一、关系数据库基本概念</h3><p>关系数据库以二维表组织数据，一个数据库由若干张表组成，表与表之间通过主键和外键建立联系。本平台使用的 MySQL 就是典型的关系数据库，数据统一存放在 exam_platform 库中。</p><h3>二、表、行与列</h3><ul><li>表（Table）：同类数据的集合，例如用户表 sys_user、题目表 question。</li><li>行（Row）：一条完整记录，也称元组，例如一个具体的学生账号。</li><li>列（Column）：记录的一个属性，也称字段，例如用户名、手机号、创建时间。</li></ul><h3>三、主键与外键</h3><p>主键用于唯一标识一行记录，通常使用自增的 bigint 类型，例如用户表的 id。外键用于表达表之间的关联，例如班级学生表 class_student 中的 class_id 指向班级表，student_id 指向用户表。设计良好的表结构应当满足每一列不可再分、每行由主键唯一确定。</p><h3>四、常用数据类型</h3><ul><li>整数：int、bigint，用于 id、状态、数量等。</li><li>字符串：varchar(n)，用于账号、标题等长度有限的文本；text 用于题目解析、文章正文等长文本。</li><li>小数：decimal(m,n)，用于分数、正确率等需要精确计算的数值。</li><li>时间：datetime，用于创建时间、提交时间等。</li></ul><h3>五、SQL 语句分类</h3><ul><li>DDL 数据定义：create、alter、drop，用于建库建表与修改结构。</li><li>DML 数据操作：select、insert、update、delete，用于查询与增删改数据。</li><li>DCL 数据控制：grant、revoke，用于权限管理。</li><li>TCL 事务控制：begin、commit、rollback，用于保证一组操作的原子性。</li></ul><h3>六、查询数据</h3><p>查询是使用频率最高的操作，基本结构为 select 字段列表 from 表名 where 条件 order by 排序字段 limit 条数。例如查询题库中难度为 3 的单选题，按创建时间倒序取前 10 条：</p><pre>SELECT id, title, difficulty, create_time
+FROM question
+WHERE question_type = 1 AND difficulty = 3
+ORDER BY create_time DESC
+LIMIT 10;</pre><p>常用聚合函数包括 count 统计条数、avg 求平均分、max 与 min 求最值，配合 group by 可以实现按班级、按知识点分组统计。</p><h3>七、新增、修改与删除</h3><pre>INSERT INTO question (title, question_type, difficulty, create_time)
+VALUES (示例题目, 1, 3, NOW());
+
+UPDATE question SET difficulty = 4 WHERE id = 1;
+
+DELETE FROM question WHERE id = 1;</pre><p>实际项目中更推荐使用逻辑删除，本平台的表普遍带有 deleted 字段，删除时只把标记置为 1，查询时自动过滤，避免误删造成数据无法恢复。</p><h3>八、事务与 ACID</h3><ul><li>原子性（Atomicity）：事务内的操作要么全部成功，要么全部回滚。</li><li>一致性（Consistency）：事务前后数据都满足业务约束。</li><li>隔离性（Isolation）：并发事务之间互不干扰。</li><li>持久性（Durability）：事务提交后数据永久保存。</li></ul><p>以学生交卷为例，需要同时写入答题记录、答题明细并更新试卷统计，这几步必须放在同一个事务中，任何一步失败都要整体回滚，否则会出现有记录无明细的脏数据。</p><h3>九、小结</h3><p>本节建立了关系数据库的整体认知：用表组织数据，用主键与外键表达关联，用 SQL 完成查询与维护，用事务保证一致性。后续学习 MyBatis-Plus 时，这些概念会直接对应到实体类、Mapper 与 Service 中。</p><h3>课后练习</h3><ul><li>写出查询某门课程全部知识点的 SQL 语句。</li><li>统计题库中每种题型的题目数量，并按数量从高到低排序。</li></ul>', 0, 4, 1);
 
 -- 学习成长成就
 INSERT INTO achievement (code, name, description, icon, condition_type, condition_value, reward_points) VALUES

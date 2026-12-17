@@ -43,7 +43,7 @@ public class ClassController {
      * 教师创建班级。
      */
     @Operation(summary = "教师创建班级")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('class:manage')")
     @PostMapping("/create")
     public Result<ClassVO> create(@Validated @RequestBody ClassCreateReq req) {
         return Result.success(classInfoService.createClass(req));
@@ -53,7 +53,7 @@ public class ClassController {
      * 教师分页查询自己创建的班级。
      */
     @Operation(summary = "教师分页查询自己的班级")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('class:manage')")
     @GetMapping("/page")
     public Result<Page<ClassVO>> page(@RequestParam(defaultValue = "1") long pageNum,
                                       @RequestParam(defaultValue = "10") long pageSize) {
@@ -64,21 +64,21 @@ public class ClassController {
      * 教师查看班级学生列表。
      */
     @Operation(summary = "教师查看班级学生列表")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('class:manage')")
     @GetMapping("/{classId}/students")
     public Result<List<ClassStudentVO>> students(@PathVariable Long classId) {
         return Result.success(classInfoService.listStudents(classId));
     }
 
     @Operation(summary = "修改班级信息")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('class:manage')")
     @PutMapping("/update")
     public Result<ClassVO> update(@Validated @RequestBody ClassUpdateReq req) {
         return Result.success(classInfoService.updateClass(req));
     }
 
     @Operation(summary = "按账号添加学生")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('class:manage')")
     @PostMapping("/{classId}/student")
     public Result<Void> addStudent(@PathVariable Long classId,
                                    @Validated @RequestBody ClassAddStudentReq req) {
@@ -87,7 +87,7 @@ public class ClassController {
     }
 
     @Operation(summary = "将学生移出班级")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('class:manage')")
     @DeleteMapping("/{classId}/student/{studentId}")
     public Result<Void> removeStudent(@PathVariable Long classId, @PathVariable Long studentId) {
         classInfoService.removeStudent(classId, studentId);
@@ -130,7 +130,7 @@ public class ClassController {
      * 教师重置班级邀请码（班级号）。
      */
     @Operation(summary = "重置班级邀请码")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('class:manage')")
     @PostMapping("/{classId}/invite-code")
     public Result<ClassVO> resetInviteCode(@PathVariable Long classId) {
         return Result.success(classInfoService.resetInviteCode(classId));
@@ -140,7 +140,7 @@ public class ClassController {
      * 删除班级。
      */
     @Operation(summary = "删除班级")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('class:manage')")
     @DeleteMapping("/{classId}")
     public Result<Void> delete(@PathVariable Long classId) {
         classInfoService.deleteClass(classId);

@@ -8,10 +8,12 @@ import com.exam.dto.req.CourseLessonSaveReq;
 import com.exam.entity.Course;
 import com.exam.entity.CourseLesson;
 import com.exam.entity.LearningProgress;
+import com.exam.entity.LessonTask;
 import com.exam.exception.BusinessException;
 import com.exam.mapper.CourseLessonMapper;
 import com.exam.mapper.CourseMapper;
 import com.exam.mapper.LearningProgressMapper;
+import com.exam.mapper.LessonTaskMapper;
 import com.exam.service.CourseLessonService;
 import com.exam.util.Result;
 import com.exam.util.SecurityUtil;
@@ -36,6 +38,7 @@ public class CourseLessonServiceImpl extends ServiceImpl<CourseLessonMapper, Cou
     private final CourseLessonMapper courseLessonMapper;
     private final CourseMapper courseMapper;
     private final LearningProgressMapper learningProgressMapper;
+    private final LessonTaskMapper lessonTaskMapper;
 
     @Override
     public List<CourseLessonVO> listByCourse(Long courseId) {
@@ -113,6 +116,9 @@ public class CourseLessonServiceImpl extends ServiceImpl<CourseLessonMapper, Cou
         courseLessonMapper.deleteById(id);
         learningProgressMapper.delete(new LambdaQueryWrapper<LearningProgress>()
                 .eq(LearningProgress::getLessonId, id));
+        // 同步清理该课时的学习任务，避免残留无效任务
+        lessonTaskMapper.delete(new LambdaQueryWrapper<LessonTask>()
+                .eq(LessonTask::getLessonId, id));
     }
 
     private Map<Long, LearningProgress> currentProgressMap(List<CourseLesson> lessons) {

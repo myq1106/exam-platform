@@ -22,6 +22,11 @@
 
     <el-tabs v-model="tab" class="tabs">
       <el-tab-pane label="课时学习" name="lessons">
+        <el-alert v-if="requiredTasks.length" class="task-alert" :closable="false" type="warning" show-icon>
+          <template #title>
+            学习任务：必修 {{ requiredTasks.length }} 项，已完成 {{ requiredDone }} 项
+          </template>
+        </el-alert>
         <el-empty v-if="!lessons.length" description="老师还没有上传课时" />
         <div v-else class="lesson-list">
           <div
@@ -41,6 +46,16 @@
               <div class="lesson-meta">
                 <span v-if="lesson.duration">时长 {{ Math.ceil(lesson.duration / 60) }} 分钟</span>
                 <span v-if="lesson.lastStudyTime">最近学习 {{ lesson.lastStudyTime }}</span>
+              </div>
+              <div v-if="taskMap[lesson.id]" class="task-line">
+                <el-tag size="small" :type="taskMap[lesson.id].required === 1 ? 'danger' : 'info'">
+                  {{ taskMap[lesson.id].required === 1 ? '必修' : '选学' }}
+                </el-tag>
+                <span v-if="taskMap[lesson.id].suggestMinutes">建议 {{ taskMap[lesson.id].suggestMinutes }} 分钟</span>
+                <span v-if="taskMap[lesson.id].deadline" :class="{ overdue: isOverdue(taskMap[lesson.id]) }">
+                  截止 {{ formatDeadline(taskMap[lesson.id].deadline) }}{{ isOverdue(taskMap[lesson.id]) ? '（已过期）' : '' }}
+                </span>
+                <el-tag v-if="taskMap[lesson.id].completed" size="small" type="success">任务完成</el-tag>
               </div>
             </div>
             <div class="lesson-status">
@@ -77,10 +92,10 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getLearningCourse, listMaterials } from '@/api'
+import { getLearningCourse, listLessonTasks, listMaterials } from '@/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -89,16 +104,25 @@ const loading = ref(false)
 const course = ref(null)
 const lessons = ref([])
 const materials = ref([])
+const tasks = ref([])
 const tab = ref('lessons')
+
+const taskMap = computed(() => Object.fromEntries(tasks.value.map((task) => [task.lessonId, task])))
+const requiredTasks = computed(() => tasks.value.filter((task) => task.required === 1))
+const requiredDone = computed(() => requiredTasks.value.filter((task) => task.completed).length)
 
 onMounted(load)
 
 async function load() {
   loading.value = true
   try {
-    const detail = await getLearningCourse(route.params.courseId)
+    const [detail, taskList] = await Promise.all([
+      getLearningCourse(route.params.courseId),
+      listLessonTasks(route.params.courseId).catch(() => [])
+    ])
     course.value = detail
     lessons.value = detail.lessons || []
+    tasks.value = taskList || []
     materials.value = (await listMaterials(route.params.courseId).catch(() => [])) || []
   } finally {
     loading.value = false
@@ -107,6 +131,15 @@ async function load() {
 
 function openLesson(lesson) {
   router.push(`/lesson/${lesson.id}`)
+}
+
+function isOverdue(task) {
+  if (!task?.deadline) return false
+  return new Date(String(task.deadline).replace(' ', 'T')).getTime() < Date.now()
+}
+
+function formatDeadline(value) {
+  return String(value || '').replace('T', ' ').slice(0, 16)
 }
 
 function download(row) {
@@ -135,6 +168,9 @@ function download(row) {
 .lesson-main { flex: 1; min-width: 0; }
 .lesson-title { font-size: 14px; font-weight: 600; color: #303133; display: flex; align-items: center; gap: 8px; }
 .lesson-meta { color: #909399; font-size: 12px; display: flex; gap: 16px; margin-top: 5px; }
+.task-alert { margin-bottom: 8px; }
+.task-line { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: #e6a23c; font-size: 12px; }
+.task-line .overdue { color: #f56c6c; font-weight: 600; }
 .lesson-status { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .mini-bar { width: 90px; }
 .go { color: #409eff; font-size: 13px; }

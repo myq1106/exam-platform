@@ -136,8 +136,16 @@
               {{ lesson.status === 1 ? '已发布' : '草稿' }}
             </el-tag>
           </div>
+          <div v-if="taskOf(lesson)" class="task-line">
+            <el-tag size="small" :type="taskOf(lesson).required === 1 ? 'danger' : 'info'">
+              {{ taskOf(lesson).required === 1 ? '必修' : '选学' }}
+            </el-tag>
+            <span>建议 {{ taskOf(lesson).suggestMinutes || 0 }} 分钟</span>
+            <span v-if="taskOf(lesson).deadline">截止 {{ formatDeadline(taskOf(lesson).deadline) }}</span>
+          </div>
         </div>
         <div class="chapter-actions">
+          <el-button link type="success" @click="openTaskDialog(lesson)">设任务</el-button>
           <el-button link type="primary" @click="openLessonDialog(lesson)">编辑</el-button>
           <el-button link type="danger" @click="onDeleteLesson(lesson)">删除</el-button>
         </div>
@@ -173,6 +181,38 @@
         <el-button type="primary" :loading="lessonSaving" @click="onSaveLesson">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="taskDialogVisible" title="设置学习任务" width="480px" destroy-on-close>
+      <el-form :model="taskForm" label-width="90px">
+        <el-form-item label="课时">
+          <span class="task-lesson">{{ taskForm.lessonTitle }}</span>
+        </el-form-item>
+        <el-form-item label="任务类型">
+          <el-radio-group v-model="taskForm.required">
+            <el-radio :value="1">必修</el-radio>
+            <el-radio :value="0">选学</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="建议时长">
+          <el-input-number v-model="taskForm.suggestMinutes" :min="0" :max="600" />
+          <span class="form-tip" style="margin-left: 8px">分钟</span>
+        </el-form-item>
+        <el-form-item label="截止时间">
+          <el-date-picker
+            v-model="taskForm.deadline"
+            type="datetime"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            placeholder="可选，留空表示不设截止"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button v-if="taskForm.id" type="danger" plain @click="onDeleteTask">删除任务</el-button>
+        <el-button @click="taskDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="taskSaving" @click="onSaveTask">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -183,7 +223,8 @@ import { useAuthStore } from '@/stores/auth'
 import {
   pageCourses, saveCourse, deleteCourse, getCourseDetail,
   createKnowledge, updateKnowledge, deleteKnowledge, pageClasses,
-  listLessons, saveLesson, deleteLesson
+  listLessons, saveLesson, deleteLesson,
+  listLessonTasks, saveLessonTask, deleteLessonTask
 } from '@/api'
 
 const auth = useAuthStore()
@@ -213,6 +254,11 @@ const lessons = ref([])
 const lessonDialogVisible = ref(false)
 const lessonSaving = ref(false)
 const lessonForm = reactive({ id: null, courseId: null, knowledgeId: null, title: '', type: 1, videoUrl: '', content: '', duration: 0, sortOrder: 0, status: 1 })
+
+const lessonTasks = ref([])
+const taskDialogVisible = ref(false)
+const taskSaving = ref(false)
+const taskForm = reactive({ id: null, courseId: null, lessonId: null, lessonTitle: '', required: 1, suggestMinutes: 15, deadline: null, sortOrder: 0 })
 
 onMounted(() => {
   load()
@@ -340,10 +386,58 @@ async function openLessons(course) {
   chapters.value = detail.chapters || []
   lessonVisible.value = true
   await loadLessons()
+  await loadTasks()
 }
 
 async function loadLessons() {
   lessons.value = (await listLessons(currentCourse.value.id)) || []
+}
+
+async function loadTasks() {
+  lessonTasks.value = (await listLessonTasks(currentCourse.value.id).catch(() => [])) || []
+}
+
+function taskOf(lesson) {
+  return lessonTasks.value.find((task) => task.lessonId === lesson.id) || null
+}
+
+function formatDeadline(value) {
+  return String(value || '').replace('T', ' ').slice(0, 16)
+}
+
+function openTaskDialog(lesson) {
+  const task = taskOf(lesson)
+  Object.assign(taskForm, {
+    id: task?.id || null,
+    courseId: currentCourse.value.id,
+    lessonId: lesson.id,
+    lessonTitle: lesson.title,
+    required: task?.required ?? 1,
+    suggestMinutes: task?.suggestMinutes ?? 15,
+    deadline: task?.deadline || null,
+    sortOrder: task?.sortOrder ?? 0
+  })
+  taskDialogVisible.value = true
+}
+
+async function onSaveTask() {
+  taskSaving.value = true
+  try {
+    await saveLessonTask({ ...taskForm })
+    ElMessage.success('学习任务已保存')
+    taskDialogVisible.value = false
+    await loadTasks()
+  } finally {
+    taskSaving.value = false
+  }
+}
+
+async function onDeleteTask() {
+  await ElMessageBox.confirm(`确定删除「${taskForm.lessonTitle}」的学习任务吗？`, '提示', { type: 'warning' })
+  await deleteLessonTask(taskForm.id)
+  ElMessage.success('已删除任务')
+  taskDialogVisible.value = false
+  await loadTasks()
 }
 
 function openLessonDialog(lesson) {
@@ -424,4 +518,6 @@ function formatDuration(sec) {
 .chapter-main { flex: 1; }
 .chapter-name { font-weight: 600; font-size: 13px; }
 .chapter-meta { color: #909399; font-size: 12px; margin-top: 3px; }
+.task-line { display: flex; align-items: center; gap: 8px; margin-top: 5px; color: #e6a23c; font-size: 12px; }
+.task-lesson { color: #303133; font-weight: 600; }
 </style>

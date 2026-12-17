@@ -54,6 +54,12 @@ public class AnswerDetailVO implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime gradedTime;
 
+    /** 考试中切屏 / 失焦次数 */
+    private Integer switchCount;
+
+    /** 是否因违规被强制交卷：0 否 1 是 */
+    private Integer autoSubmit;
+
     /** 逐题明细 */
     private List<AnswerQuestionVO> questions;
 }

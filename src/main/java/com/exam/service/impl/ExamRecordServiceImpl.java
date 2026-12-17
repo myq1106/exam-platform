@@ -128,6 +128,10 @@ public class ExamRecordServiceImpl extends ServiceImpl<ExamRecordMapper, ExamRec
         record.setSubjectiveScore(BigDecimal.ZERO);
         record.setTotalScore(BigDecimal.ZERO);
         record.setSubmitTime(now);
+        // 防作弊：记录考试过程中的切屏 / 失焦次数，自动交卷标记
+        int switchCount = req.getSwitchCount() == null ? 0 : Math.max(0, Math.min(req.getSwitchCount(), 999));
+        record.setSwitchCount(switchCount);
+        record.setAutoSubmit(Integer.valueOf(1).equals(req.getAutoSubmit()) ? 1 : 0);
         save(record);
 
         BigDecimal objectiveScore = BigDecimal.ZERO;

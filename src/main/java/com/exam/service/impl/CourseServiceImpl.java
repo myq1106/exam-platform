@@ -11,14 +11,22 @@ import com.exam.entity.ClassInfo;
 import com.exam.entity.ClassStudent;
 import com.exam.entity.Course;
 import com.exam.entity.CourseClass;
+import com.exam.entity.CourseLesson;
+import com.exam.entity.CourseMaterial;
 import com.exam.entity.KnowledgePoint;
+import com.exam.entity.LearningProgress;
+import com.exam.entity.LessonTask;
 import com.exam.entity.Question;
 import com.exam.entity.SysUser;
 import com.exam.exception.BusinessException;
 import com.exam.mapper.ClassInfoMapper;
 import com.exam.mapper.ClassStudentMapper;
 import com.exam.mapper.CourseClassMapper;
+import com.exam.mapper.CourseLessonMapper;
 import com.exam.mapper.CourseMapper;
+import com.exam.mapper.CourseMaterialMapper;
+import com.exam.mapper.LearningProgressMapper;
+import com.exam.mapper.LessonTaskMapper;
 import com.exam.service.CourseService;
 import com.exam.service.KnowledgePointService;
 import com.exam.service.QuestionService;
@@ -52,6 +60,10 @@ public class CourseServiceImpl extends ServiceImpl<CourseMapper, Course> impleme
     private final CourseClassMapper courseClassMapper;
     private final ClassInfoMapper classInfoMapper;
     private final ClassStudentMapper classStudentMapper;
+    private final CourseLessonMapper courseLessonMapper;
+    private final CourseMaterialMapper courseMaterialMapper;
+    private final LessonTaskMapper lessonTaskMapper;
+    private final LearningProgressMapper learningProgressMapper;
 
     @Override
     public Page<CourseVO> pageCourses(String keyword, long pageNum, long pageSize) {
@@ -210,6 +222,15 @@ public class CourseServiceImpl extends ServiceImpl<CourseMapper, Course> impleme
         }
         courseClassMapper.delete(new LambdaQueryWrapper<CourseClass>()
                 .eq(CourseClass::getCourseId, id));
+        // 级联清理课时、学习任务、课程资料与学习进度，避免产生孤儿数据
+        courseLessonMapper.delete(new LambdaQueryWrapper<CourseLesson>()
+                .eq(CourseLesson::getCourseId, id));
+        lessonTaskMapper.delete(new LambdaQueryWrapper<LessonTask>()
+                .eq(LessonTask::getCourseId, id));
+        courseMaterialMapper.delete(new LambdaQueryWrapper<CourseMaterial>()
+                .eq(CourseMaterial::getCourseId, id));
+        learningProgressMapper.delete(new LambdaQueryWrapper<LearningProgress>()
+                .eq(LearningProgress::getCourseId, id));
         removeById(id);
     }
 

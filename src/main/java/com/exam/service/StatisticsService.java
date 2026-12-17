@@ -46,6 +46,11 @@ public interface StatisticsService {
     String exportPaperRankingCsv(Long paperId);
 
     /**
+     * 导出某试卷成绩 Excel（含客观/主观/总分、排名、状态与违规次数）。
+     */
+    byte[] exportPaperRankingExcel(Long paperId);
+
+    /**
      * AI 生成学生个人学情诊断报告（自然语言，基于平均分/及格率/知识点掌握度）。
      */
     String getStudentAiReport(Long studentId);

@@ -42,4 +42,10 @@ public class PaperRankingVO implements Serializable {
     /** 交卷时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime submitTime;
+
+    /** 考试中切屏 / 失焦次数 */
+    private Integer switchCount;
+
+    /** 是否因违规被强制交卷：0 否 1 是 */
+    private Integer autoSubmit;
 }
