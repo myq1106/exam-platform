@@ -27,8 +27,18 @@
           </el-col>
           <el-col :span="12">
             <el-card shadow="never">
-              <template #header>成绩排名（点击左侧试卷查看）</template>
-              <el-table :data="ranking" max-height="320" border stripe size="small">
+              <template #header>
+                <span>成绩排名</span>
+                <span v-if="currentPaperName" class="sub"> · {{ currentPaperName }}</span>
+              </template>
+              <el-table
+                :data="ranking"
+                max-height="320"
+                border
+                stripe
+                size="small"
+                empty-text="请在下方「各试卷统计」中点击试卷查看排名"
+              >
                 <el-table-column prop="rank" label="名次" width="60" />
                 <el-table-column prop="studentName" label="学生" width="100" />
                 <el-table-column prop="totalScore" label="总分" width="80" />
@@ -46,7 +56,15 @@
 
         <el-card shadow="never" style="margin-top: 16px">
           <template #header>各试卷统计</template>
-          <el-table :data="stats.papers || []" border stripe highlight-current-row @current-change="onPaperChange">
+          <el-table
+            ref="paperTableRef"
+            :data="stats.papers || []"
+            border
+            stripe
+            highlight-current-row
+            row-key="paperId"
+            @current-change="onPaperChange"
+          >
             <el-table-column prop="paperName" label="试卷名称" min-width="180" />
             <el-table-column prop="avgScore" label="平均分" width="90" />
             <el-table-column prop="maxScore" label="最高分" width="90" />
@@ -54,6 +72,11 @@
             <el-table-column prop="passRate" label="及格率" width="90" />
             <el-table-column prop="submittedCount" label="交卷数" width="90" />
             <el-table-column prop="gradedCount" label="已批阅" width="90" />
+            <el-table-column label="操作" width="110">
+              <template #default="{ row }">
+                <el-button link type="primary" @click.stop="onPaperChange(row)">查看排名</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </el-card>
       </template>
@@ -97,6 +120,8 @@ const classes = ref([])
 const classId = ref(null)
 const stats = ref(null)
 const ranking = ref([])
+const currentPaperName = ref('')
+const paperTableRef = ref()
 const chartRef = ref()
 let chart = null
 
@@ -144,12 +169,17 @@ async function load() {
   if (!classId.value) return
   stats.value = await getClassStatistics(classId.value)
   ranking.value = []
+  currentPaperName.value = ''
   await nextTick()
   renderChart()
+  // 默认选中第一份试卷，直接展示成绩排名
+  const first = stats.value?.papers?.[0]
+  if (first) paperTableRef.value?.setCurrentRow(first)
 }
 
 async function onPaperChange(row) {
   if (!row) return
+  currentPaperName.value = row.paperName || ''
   ranking.value = await getPaperRanking(row.paperId)
 }
 
@@ -225,4 +255,5 @@ function renderTrendChart() {
 .num { font-size: 26px; font-weight: 700; color: #303133; }
 .label { margin-top: 6px; color: #909399; }
 .chart { height: 320px; }
+.sub { color: #909399; font-weight: 400; font-size: 12px; }
 </style>

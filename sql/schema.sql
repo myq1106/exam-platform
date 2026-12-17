@@ -581,7 +581,9 @@ INSERT INTO class_student (class_id, student_id) VALUES (1, 3), (1, 4), (1, 5);
 
 -- 课程 + 课程-班级关联
 INSERT INTO course (id, name, description, teacher_id, cover, status) VALUES
-    (1, 'Java 程序设计', '面向对象编程、集合框架、数据库编程基础', 2, NULL, 1);
+    (1, 'Java 程序设计', '面向对象编程、集合框架、数据库编程基础', 2, NULL, 1),
+    (2, '数据结构', '线性表、树、图与常用算法，配套中国大学MOOC浙江大学《数据结构》', 2, NULL, 1),
+    (3, '数据库原理', '关系模型、SQL、事务与数据库设计，配套中国大学MOOC《数据库系统概论》', 2, NULL, 1);
 
 INSERT INTO course_class (course_id, class_id) VALUES (1, 1);
 
@@ -691,8 +693,8 @@ INSERT INTO course_lesson (course_id, knowledge_id, title, type, video_url, cont
         System.out.println("Hello, Java!");
     }
 }</pre><p>代码结构说明：public class 声明一个公开类；main 方法是程序入口，签名固定为 public static void main(String[] args)；System.out.println 向控制台输出一行文本。</p><h3>五、编译与运行</h3><ol><li>在文件所在目录打开命令行，执行 javac HelloWorld.java，生成 HelloWorld.class 字节码文件。</li><li>执行 java HelloWorld，注意这里不加 .class 后缀，控制台输出 Hello, Java! 即表示成功。</li></ol><h3>六、常见问题</h3><ul><li>提示 javac 不是内部或外部命令：Path 未配置正确，检查 %JAVA_HOME%/bin 是否加入。</li><li>提示找不到或无法加载主类：类名与文件名不一致，或运行时多写了 .class 后缀。</li><li>中文乱码：源码文件编码与控制台编码不一致，统一使用 UTF-8 即可。</li></ul><h3>七、小结</h3><p>本节完成了 Java 开发环境从零到可用的全过程。理解 JDK 与 JVM 的关系，掌握环境变量配置，能够独立写出并运行第一个程序，是后续学习面向对象、集合与数据库编程的前提。</p><h3>课后练习</h3><ul><li>修改程序，输出自己的姓名、班级与学号。</li><li>尝试故意写错类名或去掉分号，观察编译器的报错信息并理解其含义。</li></ul>', 0, 1, 1),
-    (1, 1, '面向对象三大特性精讲', 1, '/uploads/videos/demo-course.mp4', NULL, 52, 2, 1),
-    (1, 2, '常用数据结构与算法入门', 1, '/uploads/videos/demo-course.mp4', NULL, 61, 3, 1),
+    (1, 1, '面向对象三大特性精讲', 1, 'https://www.icourse163.org/course/ZJU-1001541001', NULL, 52, 2, 1),
+    (1, 2, '常用数据结构与算法入门', 1, 'https://www.icourse163.org/course/ZJU-93001', NULL, 61, 3, 1),
     (1, 3, '关系数据库与 SQL 基础', 2, NULL,
      '<h3>学习目标</h3><ul><li>理解关系数据库中的库、表、行、列等基本概念</li><li>掌握主键、外键与常用数据类型的使用场景</li><li>能够编写常用的查询与增删改语句，并理解事务的 ACID 特性</li></ul><h3>一、关系数据库基本概念</h3><p>关系数据库以二维表组织数据，一个数据库由若干张表组成，表与表之间通过主键和外键建立联系。本平台使用的 MySQL 就是典型的关系数据库，数据统一存放在 exam_platform 库中。</p><h3>二、表、行与列</h3><ul><li>表（Table）：同类数据的集合，例如用户表 sys_user、题目表 question。</li><li>行（Row）：一条完整记录，也称元组，例如一个具体的学生账号。</li><li>列（Column）：记录的一个属性，也称字段，例如用户名、手机号、创建时间。</li></ul><h3>三、主键与外键</h3><p>主键用于唯一标识一行记录，通常使用自增的 bigint 类型，例如用户表的 id。外键用于表达表之间的关联，例如班级学生表 class_student 中的 class_id 指向班级表，student_id 指向用户表。设计良好的表结构应当满足每一列不可再分、每行由主键唯一确定。</p><h3>四、常用数据类型</h3><ul><li>整数：int、bigint，用于 id、状态、数量等。</li><li>字符串：varchar(n)，用于账号、标题等长度有限的文本；text 用于题目解析、文章正文等长文本。</li><li>小数：decimal(m,n)，用于分数、正确率等需要精确计算的数值。</li><li>时间：datetime，用于创建时间、提交时间等。</li></ul><h3>五、SQL 语句分类</h3><ul><li>DDL 数据定义：create、alter、drop，用于建库建表与修改结构。</li><li>DML 数据操作：select、insert、update、delete，用于查询与增删改数据。</li><li>DCL 数据控制：grant、revoke，用于权限管理。</li><li>TCL 事务控制：begin、commit、rollback，用于保证一组操作的原子性。</li></ul><h3>六、查询数据</h3><p>查询是使用频率最高的操作，基本结构为 select 字段列表 from 表名 where 条件 order by 排序字段 limit 条数。例如查询题库中难度为 3 的单选题，按创建时间倒序取前 10 条：</p><pre>SELECT id, title, difficulty, create_time
 FROM question
@@ -704,6 +706,17 @@ VALUES (示例题目, 1, 3, NOW());
 UPDATE question SET difficulty = 4 WHERE id = 1;
 
 DELETE FROM question WHERE id = 1;</pre><p>实际项目中更推荐使用逻辑删除，本平台的表普遍带有 deleted 字段，删除时只把标记置为 1，查询时自动过滤，避免误删造成数据无法恢复。</p><h3>八、事务与 ACID</h3><ul><li>原子性（Atomicity）：事务内的操作要么全部成功，要么全部回滚。</li><li>一致性（Consistency）：事务前后数据都满足业务约束。</li><li>隔离性（Isolation）：并发事务之间互不干扰。</li><li>持久性（Durability）：事务提交后数据永久保存。</li></ul><p>以学生交卷为例，需要同时写入答题记录、答题明细并更新试卷统计，这几步必须放在同一个事务中，任何一步失败都要整体回滚，否则会出现有记录无明细的脏数据。</p><h3>九、小结</h3><p>本节建立了关系数据库的整体认知：用表组织数据，用主键与外键表达关联，用 SQL 完成查询与维护，用事务保证一致性。后续学习 MyBatis-Plus 时，这些概念会直接对应到实体类、Mapper 与 Service 中。</p><h3>课后练习</h3><ul><li>写出查询某门课程全部知识点的 SQL 语句。</li><li>统计题库中每种题型的题目数量，并按数量从高到低排序。</li></ul>', 0, 4, 1);
+
+-- 课程课时（课程 2「数据结构」、课程 3「数据库原理」，视频直达中国大学MOOC对应课程）
+INSERT INTO course_lesson (course_id, knowledge_id, title, type, video_url, content, duration, sort_order, status) VALUES
+    (2, NULL, '第1章 绪论与算法复杂度', 1, 'https://www.icourse163.org/course/ZJU-93001', NULL, 45, 1, 1),
+    (2, NULL, '第2章 线性表、栈与队列', 1, 'https://www.icourse163.org/course/ZJU-93001', NULL, 52, 2, 1),
+    (2, NULL, '第3章 树与二叉树', 1, 'https://www.icourse163.org/course/ZJU-93001', NULL, 60, 3, 1),
+    (2, NULL, '第4章 图与最短路径', 1, 'https://www.icourse163.org/course/ZJU-93001', NULL, 58, 4, 1),
+    (3, NULL, '第1章 数据库系统概述', 1, 'https://www.icourse163.org/course/0809RUC001A-488001', NULL, 40, 1, 1),
+    (3, NULL, '第2章 关系数据库与 SQL', 1, 'https://www.icourse163.org/course/0809RUC001A-488001', NULL, 55, 2, 1),
+    (3, NULL, '第3章 数据库安全与完整性', 1, 'https://www.icourse163.org/course/0809RUC001A-488001', NULL, 48, 3, 1),
+    (3, NULL, '第4章 事务、并发控制与数据库设计', 1, 'https://www.icourse163.org/course/0809RUC001A-488001', NULL, 56, 4, 1);
 
 -- 学习成长成就
 INSERT INTO achievement (code, name, description, icon, condition_type, condition_value, reward_points) VALUES

@@ -10,7 +10,13 @@
     </el-page-header>
 
     <template v-if="lesson">
-      <el-card v-if="lesson.type === 1" shadow="never" class="video-card">
+      <el-card v-if="externalJumped" shadow="never" class="external-card">
+        <el-empty description="该课时的视频在中国大学MOOC平台，已在新标签页打开">
+          <el-button type="primary" @click="openExternal(externalUrl)">打开中国大学MOOC课程</el-button>
+        </el-empty>
+      </el-card>
+
+      <el-card v-else-if="lesson.type === 1" shadow="never" class="video-card">
         <video
           v-if="lesson.videoUrl"
           ref="videoRef"
@@ -65,7 +71,16 @@ const watchedSeconds = ref(0)
 const reportedSeconds = ref(0)
 const videoRef = ref(null)
 const resumedAt = ref(0)
+const externalJumped = ref(false)
+const externalUrl = ref('')
 let timer = null
+
+/** 视频地址为外部课程页（非视频文件）时，判定为需要跳转的中国大学MOOC课时 */
+function isExternalCourseUrl(url) {
+  const value = String(url || '')
+  if (!/^https?:\/\//i.test(value)) return false
+  return !/\.(mp4|webm|ogg|ogv|m3u8|mov|flv)(\?.*)?$/i.test(value)
+}
 
 const watchedText = computed(() => formatSeconds(watchedSeconds.value))
 const resumeText = computed(() => formatSeconds(resumedAt.value))
@@ -79,21 +94,42 @@ function formatSeconds(value) {
 
 onMounted(async () => {
   await load()
+  // 已跳转外部 MOOC 课程的课时不再统计学习时长
+  if (externalJumped.value) return
   timer = setInterval(reportWatch, 30000)
 })
 
 onBeforeUnmount(() => {
   if (timer) clearInterval(timer)
-  reportWatch()
+  if (!externalJumped.value) reportWatch()
 })
 
 async function load() {
   loading.value = true
   try {
     lesson.value = await getLessonDetail(route.params.lessonId)
+    const url = lesson.value?.videoUrl || ''
+    if (lesson.value?.type === 1 && isExternalCourseUrl(url)) {
+      externalUrl.value = url
+      externalJumped.value = true
+      ElMessage.info('正在新标签页打开中国大学MOOC课程…')
+      openExternal(url)
+    }
   } finally {
     loading.value = false
   }
+}
+
+/** 用 a[target=_blank] 打开外部课程页，避免 iframe 内跳转被 X-Frame-Options 拦截成空白 */
+function openExternal(url) {
+  if (!url) return
+  const link = document.createElement('a')
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
 }
 
 /**
@@ -181,4 +217,6 @@ function goBack() {
 .foot-card :deep(.el-card__body) { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .muted { color: #909399; font-size: 13px; }
 .foot-actions { display: flex; gap: 10px; }
+.external-card { border-radius: 12px; }
+.external-card :deep(.el-empty) { padding: 40px 0; }
 </style>

@@ -130,7 +130,28 @@ async function load() {
 }
 
 function openLesson(lesson) {
+  // 视频地址为中国大学MOOC课程页时直接跳转，不再进入本地课时页
+  const url = String(lesson?.videoUrl || '')
+  if (/^https?:\/\//i.test(url) && !/\.(mp4|webm|ogg|ogv|m3u8|mov|flv)(\?.*)?$/i.test(url)) {
+    openExternal(url)
+    return
+  }
   router.push(`/lesson/${lesson.id}`)
+}
+
+/**
+ * 打开外部课程页。
+ * 用 a[target=_blank] 触发：既能在用户点击手势下绕过弹窗拦截，
+ * 又能脱离 IDE/预览的 iframe（iframe 内直接跳转会被 MOOC 站的 X-Frame-Options 拦截成空白页）。
+ */
+function openExternal(url) {
+  const link = document.createElement('a')
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
 }
 
 function isOverdue(task) {
