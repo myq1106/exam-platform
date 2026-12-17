@@ -145,12 +145,6 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
         if (question == null) {
             throw new BusinessException("题目不存在");
         }
-        // 仅管理员可审核
-        LoginUser loginUser = SecurityUtil.getLoginUser();
-        boolean isAdmin = loginUser.getRoles() != null && loginUser.getRoles().contains("ADMIN");
-        if (!isAdmin) {
-            throw new BusinessException(Result.CODE_FORBIDDEN, "仅管理员可审核题目");
-        }
         question.setReviewStatus(reviewStatus);
         updateById(question);
     }
@@ -158,7 +152,6 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void batchReview(List<Long> ids, Integer reviewStatus) {
-        checkAdmin();
         if (ids == null || ids.isEmpty()) {
             throw new BusinessException("请选择要审核的题目");
         }

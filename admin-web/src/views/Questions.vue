@@ -32,14 +32,14 @@
         accept=".xlsx,.xls"
       />
 
-      <div v-if="auth.isAdmin && selectedRows.length" class="batch-bar">
+      <div v-if="(auth.isAdmin || auth.isTeacher) && selectedRows.length" class="batch-bar">
         <span>已选 {{ selectedRows.length }} 题</span>
         <el-button type="success" size="small" @click="onBatchReview(1)">批量通过</el-button>
         <el-button type="danger" size="small" @click="onBatchReview(0)">批量驳回</el-button>
       </div>
 
       <el-table :data="list" v-loading="loading" border stripe @selection-change="onSelectionChange">
-        <el-table-column v-if="auth.isAdmin" type="selection" width="45" />
+        <el-table-column v-if="auth.isAdmin || auth.isTeacher" type="selection" width="45" />
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="title" label="题干" min-width="220" show-overflow-tooltip />
         <el-table-column label="题型" width="90">
@@ -61,6 +61,8 @@
           <template #default="{ row }">
             <template v-if="auth.isTeacher">
               <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button v-if="row.reviewStatus !== 1" link type="success" @click="onReview(row, 1)">通过</el-button>
+              <el-button v-else link type="warning" @click="onReview(row, 0)">驳回</el-button>
               <el-button link type="danger" @click="onDelete(row)">删除</el-button>
             </template>
             <template v-if="auth.isAdmin">
@@ -172,7 +174,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -214,10 +216,26 @@ const form = reactive({ title: '', questionType: 1, difficulty: 3, knowledgeId: 
 onMounted(() => {
   load()
   loadKnowledge()
+  // 教师与管理员共享审核状态，定时静默刷新，任一方审核后另一方无需手动刷新
+  refreshTimer = setInterval(() => {
+    if (!document.hidden && !dialogVisible.value && !aiVisible.value) load(true)
+  }, 15000)
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
-async function load() {
-  loading.value = true
+onBeforeUnmount(() => {
+  clearInterval(refreshTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+})
+
+let refreshTimer = null
+
+function onVisibilityChange() {
+  if (!document.hidden) load(true)
+}
+
+async function load(silent = false) {
+  if (!silent) loading.value = true
   try {
     const data = await pageQuestions(query)
     list.value = data.records || []
@@ -305,9 +323,11 @@ async function onSave() {
   const p = buildPayload()
   if (!p.title) return ElMessage.warning('请输入题干')
   if (!p.knowledgeId) return ElMessage.warning('请选择知识点')
-  if (p.questionType === 1 && !p.answerKey) return ElMessage.warning('请选择参考答案')
-  if (p.questionType === 2 && (!p.answerKeys || !p.answerKeys.length)) return ElMessage.warning('请选择参考答案')
-  if (p.questionType === 3 && !p.answerText) return ElMessage.warning('请输入参考解析')
+  if (p.questionType === 1 && !p.standardAnswer) return ElMessage.warning('请选择参考答案')
+  if (p.questionType === 2 && (!Array.isArray(p.standardAnswer) || !p.standardAnswer.length)) {
+    return ElMessage.warning('请选择参考答案')
+  }
+  if (p.questionType === 3 && !String(p.standardAnswer || '').trim()) return ElMessage.warning('请输入参考解析')
 
   saving.value = true
   try {

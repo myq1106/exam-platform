@@ -106,7 +106,7 @@ public class QuestionController {
      * 审核题目（仅管理员）。
      */
     @Operation(summary = "审核题目")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     @PutMapping("/{id}/review")
     public Result<Void> review(@PathVariable Long id, @Validated @RequestBody QuestionReviewReq req) {
         questionService.reviewQuestion(id, req.getReviewStatus());
@@ -117,7 +117,7 @@ public class QuestionController {
      * 批量审核题目（仅管理员）：一键通过 / 驳回。
      */
     @Operation(summary = "批量审核题目")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     @PutMapping("/batch-review")
     public Result<Void> batchReview(@Validated @RequestBody QuestionBatchReviewReq req) {
         questionService.batchReview(req.getIds(), req.getReviewStatus());

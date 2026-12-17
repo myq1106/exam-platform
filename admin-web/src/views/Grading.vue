@@ -12,6 +12,15 @@
         <el-button @click="loadRecords">刷新</el-button>
       </div>
 
+      <el-alert
+        v-if="!papers.length"
+        type="info"
+        :closable="false"
+        show-icon
+        title="暂无可批阅的试卷，请先在试卷管理中创建并发布试卷"
+        style="margin-bottom: 12px"
+      />
+
       <el-table :data="records" v-loading="loading" border stripe>
         <el-table-column prop="id" label="记录ID" width="90" />
         <el-table-column prop="studentName" label="学生" width="120" />
@@ -93,6 +102,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   pagePapers,
@@ -108,6 +118,7 @@ import { QUESTION_TYPE_MAP, RECORD_STATUS_MAP } from '@/utils/constants'
 
 const papers = ref([])
 const paperId = ref(null)
+const route = useRoute()
 const records = ref([])
 const loading = ref(false)
 const gradeVisible = ref(false)
@@ -123,6 +134,11 @@ const currentPaperName = computed(() => papers.value.find((p) => p.id === paperI
 onMounted(async () => {
   const data = await pagePapers({ pageNum: 1, pageSize: 100 })
   papers.value = data.records || []
+  // 优先使用通知带来的 paperId，否则默认选中第一份试卷，进入页面即可看到待批阅记录
+  const wanted = Number(route.query.paperId)
+  const matched = papers.value.find((paper) => paper.id === wanted)
+  paperId.value = matched?.id || papers.value[0]?.id || null
+  if (paperId.value) await loadRecords()
 })
 
 async function loadRecords() {

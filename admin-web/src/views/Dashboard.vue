@@ -25,7 +25,14 @@
     </el-card>
 
     <div class="cards">
-      <el-card v-for="card in overview.cards || []" :key="card.label" shadow="hover" class="metric-card">
+      <el-card
+        v-for="card in overview.cards || []"
+        :key="card.label"
+        shadow="hover"
+        class="metric-card"
+        :class="{ clickable: !!cardRoutes[card.label] }"
+        @click="onCard(card)"
+      >
         <div class="metric-label">{{ card.label }}</div>
         <div class="metric-value">{{ card.value }}</div>
       </el-card>
@@ -42,7 +49,7 @@
         <el-card shadow="never" class="panel">
           <template #header><span class="panel-title">最新通知</span></template>
           <el-empty v-if="!overview.notices?.length" description="暂无通知" :image-size="70" />
-          <div v-for="notice in overview.notices || []" :key="notice.id" class="notice" @click="$router.push('/notifications')">
+          <div v-for="notice in overview.notices || []" :key="notice.id" class="notice" @click="onNotice(notice)">
             <div class="notice-title">{{ notice.title }}</div>
             <div class="notice-content">{{ notice.content }}</div>
             <div class="notice-time">{{ formatTime(notice.createTime) }}</div>
@@ -118,7 +125,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import { useAuthStore } from '@/stores/auth'
-import { getDashboardOverview, dailyPractice } from '@/api'
+import { getDashboardOverview, dailyPractice, readNotification } from '@/api'
 import { PAPER_TYPE_MAP, RECORD_STATUS_MAP } from '@/utils/constants'
 
 const auth = useAuthStore()
@@ -134,6 +141,7 @@ let autoTimer = null
 const REFRESH_INTERVAL = 30000
 
 const quickEntries = [
+  { label: '学习任务', icon: 'List', path: '/my-tasks' },
   { label: '每日一练', icon: 'Calendar', action: 'daily' },
   { label: '智能推荐', icon: 'MagicStick', path: '/recommend' },
   { label: '课程学习', icon: 'VideoPlay', path: '/study' },
@@ -254,6 +262,48 @@ async function onQuick(item) {
     ElMessage.warning('今日暂无可用练习题')
   }
 }
+
+// 指标卡跳转：教师/管理员点击「我的课程」「待批阅」等可直接进入对应页面
+const cardRoutes = {
+  '我的班级': '/classes',
+  '我的学生': '/classes',
+  '我的课程': '/courses',
+  '我的题目': '/questions',
+  '我的试卷': '/papers',
+  '我的作业': '/homework',
+  '待批阅': '/grading',
+  '课时任务': '/courses',
+  '用户总数': '/users',
+  '教师人数': '/users',
+  '学生人数': '/users',
+  '班级总数': '/classes',
+  '课程总数': '/courses',
+  '题库题目': '/questions',
+  '待审核题目': '/questions',
+  '考试记录': '/papers'
+}
+
+function onCard(card) {
+  const path = cardRoutes[card.label]
+  if (path) router.push(path)
+}
+
+async function onNotice(notice) {
+  if (notice.isRead !== 1) {
+    try {
+      await readNotification(notice.id)
+      window.dispatchEvent(new Event('unread-changed'))
+      notice.isRead = 1
+    } catch (e) {
+      // 已读失败不影响跳转
+    }
+  }
+  if (String(notice.title || '').includes('待批阅')) {
+    router.push({ path: '/grading', query: notice.bizId ? { paperId: notice.bizId } : {} })
+  } else {
+    router.push('/notifications')
+  }
+}
 </script>
 
 <style scoped>
@@ -267,6 +317,8 @@ async function onQuick(item) {
 .refresh-btn { color: #d6e4f5; font-size: 12px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 .metric-card { border-radius: 10px; }
+.metric-card.clickable { cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+.metric-card.clickable:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(29, 59, 99, 0.12); }
 .metric-label { color: #909399; font-size: 13px; }
 .metric-value { font-size: 26px; font-weight: 700; margin-top: 6px; color: #1d3b63; }
 .panel { border-radius: 10px; }

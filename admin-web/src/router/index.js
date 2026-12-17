@@ -29,6 +29,7 @@ const routes = [
       // 学习中心 + 公共协作
       { path: 'my-exams', component: () => import('@/views/MyExams.vue'), meta: { title: '我的考试', roles: STUDENT } },
       { path: 'my-classes', component: () => import('@/views/MyClasses.vue'), meta: { title: '我的班级', roles: STUDENT } },
+      { path: 'my-tasks', component: () => import('@/views/MyTasks.vue'), meta: { title: '学习任务', roles: STUDENT } },
       { path: 'study', component: () => import('@/views/Study.vue'), meta: { title: '课程学习', roles: STUDENT } },
       { path: 'study/:courseId', component: () => import('@/views/StudyCourse.vue'), meta: { title: '课程详情', roles: STUDENT, hidden: true } },
       { path: 'lesson/:lessonId', component: () => import('@/views/Lesson.vue'), meta: { title: '课时学习', roles: STUDENT, hidden: true } },

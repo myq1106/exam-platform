@@ -34,7 +34,7 @@
             <div class="actions">
               <el-button size="small" type="primary" plain @click="openChapters(course)">查看章节</el-button>
               <template v-if="canManage">
-                <el-button size="small" type="warning" plain @click="openLessons(course)">课时</el-button>
+                <el-button size="small" type="warning" plain @click="openLessons(course)">课时/任务</el-button>
                 <el-button size="small" @click="openCourseDialog(course)">编辑</el-button>
                 <el-button size="small" type="danger" plain @click="onDeleteCourse(course)">删除</el-button>
               </template>
@@ -120,7 +120,7 @@
       </template>
     </el-dialog>
 
-    <el-drawer v-model="lessonVisible" :title="(currentCourse?.name || '') + ' · 课时'" size="560px" destroy-on-close>
+    <el-drawer v-model="lessonVisible" :title="(currentCourse?.name || '') + ' · 课时与学习任务'" size="560px" destroy-on-close>
       <div class="chapter-toolbar">
         <el-button type="primary" size="small" @click="openLessonDialog()">新增课时</el-button>
       </div>

@@ -46,6 +46,7 @@
 
         <el-sub-menu v-if="auth.isStudent" index="study">
           <template #title><el-icon><Trophy /></el-icon><span>学习中心</span></template>
+          <el-menu-item index="/my-tasks"><el-icon><List /></el-icon><span>学习任务</span></el-menu-item>
           <el-menu-item index="/study"><el-icon><VideoPlay /></el-icon><span>课程学习</span></el-menu-item>
           <el-menu-item index="/learning"><el-icon><Reading /></el-icon><span>知识点学习</span></el-menu-item>
           <el-menu-item index="/my-practice"><el-icon><MagicStick /></el-icon><span>我的练习</span></el-menu-item>
@@ -103,7 +104,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { unreadCountApi } from '@/api'
@@ -126,7 +127,12 @@ const roleTagType = computed(() => {
   return 'success'
 })
 
-onMounted(loadUnread)
+onMounted(() => {
+  loadUnread()
+  // 消息页标记已读后立即刷新侧边栏红点，无需切换路由
+  window.addEventListener('unread-changed', loadUnread)
+})
+onBeforeUnmount(() => window.removeEventListener('unread-changed', loadUnread))
 watch(() => route.path, loadUnread)
 
 async function loadUnread() {

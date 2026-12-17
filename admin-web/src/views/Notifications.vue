@@ -26,6 +26,12 @@
             <el-tag :type="row.isRead === 1 ? 'info' : 'warning'">{{ row.isRead === 1 ? '已读' : '未读' }}</el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="操作" width="110">
+          <template #default="{ row }">
+            <el-button v-if="isGradingNotice(row)" link type="primary" @click.stop="goGrade(row)">去批阅</el-button>
+            <span v-else class="muted">-</span>
+          </template>
+        </el-table-column>
       </el-table>
 
       <el-pagination
@@ -64,12 +70,14 @@
 
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { pageNotifications, unreadCountApi, readNotification, readAllNotifications, broadcastNotification } from '@/api'
 import { NOTIFICATION_TYPE_MAP, NOTIFICATION_TYPE_TAG } from '@/utils/constants'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const router = useRouter()
 const broadcastVisible = ref(false)
 const broadcasting = ref(false)
 const broadcastForm = reactive({ title: '', content: '', roleKey: '' })
@@ -111,16 +119,40 @@ function formatTime(time) {
   return String(time).replace('T', ' ').slice(0, 19)
 }
 
-async function onRowClick(row) {
+function isGradingNotice(row) {
+  return String(row?.title || '').includes('待批阅')
+}
+
+function notifyUnreadChanged() {
+  window.dispatchEvent(new Event('unread-changed'))
+}
+
+async function markRead(row) {
   if (row.isRead === 1) return
   await readNotification(row.id)
   row.isRead = 1
   unread.value = Math.max(0, unread.value - 1)
+  notifyUnreadChanged()
+}
+
+async function onRowClick(row) {
+  await markRead(row)
+  if (isGradingNotice(row)) goGradePage(row)
+}
+
+async function goGrade(row) {
+  await markRead(row)
+  goGradePage(row)
+}
+
+function goGradePage(row) {
+  router.push({ path: '/grading', query: row.bizId ? { paperId: row.bizId } : {} })
 }
 
 async function onReadAll() {
   await readAllNotifications()
   ElMessage.success('已全部标记为已读')
+  notifyUnreadChanged()
   load()
   loadUnread()
 }
@@ -146,4 +178,5 @@ async function onBroadcast() {
 .toolbar .tip { color: #606266; }
 .pagination { margin-top: 16px; justify-content: flex-end; }
 .clickable-table :deep(.el-table__row) { cursor: pointer; }
+.muted { color: #c0c4cc; }
 </style>
