@@ -1,24 +1,50 @@
 /* 全站主题变量：通过 html.dark 切换深色模式，浅色为默认 */
 :root {
-  --app-bg: #f5f7fa;
+  --app-bg: #f2f5fa;
   --app-panel: #ffffff;
   --app-header-bg: #ffffff;
-  --app-text: #303133;
-  --app-text-secondary: #606266;
-  --app-text-muted: #909399;
-  --app-border: #ebeef5;
-  --app-hover-bg: #f5f9ff;
+  --app-text: #262b36;
+  --app-text-secondary: #5b6474;
+  --app-text-muted: #8b93a3;
+  --app-border: #e8ecf3;
+  --app-hover-bg: #f0f5ff;
+  /* 主色：统一替换 Element Plus 默认蓝色，形成更现代的蓝紫调 */
+  --el-color-primary: #4361ee;
+  --el-color-primary-light-3: #7186f1;
+  --el-color-primary-light-5: #99a8f5;
+  --el-color-primary-light-7: #c0caf9;
+  --el-color-primary-light-8: #d5dcfb;
+  --el-color-primary-light-9: #eceffd;
+  --el-color-primary-dark-2: #3550c0;
+  --app-gradient: linear-gradient(135deg, #4361ee 0%, #7048e8 100%);
+  --app-shadow: 0 2px 8px rgba(23, 43, 99, 0.05);
+  --app-shadow-hover: 0 10px 24px rgba(23, 43, 99, 0.1);
+  /* 侧边栏（浅色风格，贴近头歌） */
+  --app-aside-bg: #ffffff;
+  --app-aside-border: #e8ecf3;
+  --menu-text: #4a5568;
+  --menu-hover-bg: rgba(67, 97, 238, 0.06);
+  --menu-active-bg: rgba(67, 97, 238, 0.1);
+  --menu-active-color: #4361ee;
 }
 
 html.dark {
-  --app-bg: #141414;
-  --app-panel: #1d1e1f;
-  --app-header-bg: #1d1e1f;
-  --app-text: #e5eaf3;
-  --app-text-secondary: #cfd3dc;
-  --app-text-muted: #a3a6ad;
-  --app-border: #414243;
-  --app-hover-bg: #1f2d3d;
+  --app-bg: #101114;
+  --app-panel: #1a1b1f;
+  --app-header-bg: #17181c;
+  --app-text: #e6e9f0;
+  --app-text-secondary: #b9bfcc;
+  --app-text-muted: #8b93a3;
+  --app-border: #2b2d34;
+  --app-hover-bg: #22252d;
+  --app-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --app-shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.45);
+  --app-aside-bg: #17181c;
+  --app-aside-border: #2b2d34;
+  --menu-text: #b9bfcc;
+  --menu-hover-bg: rgba(255, 255, 255, 0.06);
+  --menu-active-bg: rgba(99, 125, 255, 0.18);
+  --menu-active-color: #9db2ff;
 }
 
 html,
@@ -31,11 +57,56 @@ body,
 body {
   background: var(--app-bg);
   color: var(--app-text);
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-html.dark .el-card {
+/* ---- 通用组件视觉统一 ---- */
+.el-card {
+  border-radius: 10px;
   border-color: var(--app-border);
+  background: var(--app-panel);
+}
+
+.el-card.is-never-shadow {
+  box-shadow: var(--app-shadow);
+}
+
+.el-button {
+  border-radius: 8px;
+}
+
+.el-dialog {
+  border-radius: 16px;
+}
+
+.el-table th.el-table__cell {
+  background: var(--app-bg);
+  color: var(--app-text-secondary);
+  font-weight: 600;
+}
+
+.el-table {
+  --el-table-border-color: var(--app-border);
+  --el-table-header-bg-color: var(--app-bg);
+  --el-table-tr-bg-color: var(--app-panel);
+  --el-table-row-hover-bg-color: var(--app-hover-bg);
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 140, 165, 0.35);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 140, 165, 0.6);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 /* ---- 深色模式下覆盖各页面中硬编码的浅色文本 ---- */
@@ -99,4 +170,72 @@ html.dark .channel-tabs span {
 html.dark .channel-tabs span.active {
   background: #1d3b63;
   color: #79bbff;
+}
+
+/* ---- 全站排版规范：统一页面节奏、卡片留白与表格密度 ---- */
+/* 页面根节点统一纵向间距，避免各页面卡片紧贴 */
+.el-main > div {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* 栅格行在换行时保持一致的间距 */
+.el-main .el-row {
+  row-gap: 16px;
+}
+.el-main .el-col > .el-card + .el-card {
+  margin-top: 16px;
+}
+
+/* 卡片标题与内容留白 */
+.el-card__header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--app-border);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--app-text);
+}
+.el-card__body {
+  padding: 18px 20px;
+}
+
+/* 表格：更宽松的行高、表头更轻 */
+.el-table th.el-table__cell {
+  padding: 10px 0;
+  font-size: 13px;
+}
+.el-table td.el-table__cell {
+  padding: 12px 0;
+  font-size: 13px;
+}
+.el-table .cell {
+  line-height: 1.6;
+}
+
+/* 表单与弹窗排版 */
+.el-form-item {
+  margin-bottom: 18px;
+}
+.el-dialog__header {
+  padding: 18px 22px 14px;
+  margin-right: 0;
+  border-bottom: 1px solid var(--app-border);
+}
+.el-dialog__body {
+  padding: 18px 22px;
+}
+.el-dialog__footer {
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--app-border);
+}
+
+/* 分页统一靠右 */
+.el-main .el-pagination {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+
+/* 空状态更紧凑 */
+.el-empty {
+  padding: 22px 0;
 }

@@ -370,7 +370,7 @@ function noticeTarget(notice) {
 .quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
 .quick-item { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px; border: 1px solid #ebeef5; border-radius: 10px; cursor: pointer; transition: all 0.2s; font-size: 13px; color: #303133; }
 .quick-item:hover { border-color: #409eff; color: #409eff; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(64, 158, 255, 0.12); }
-.quick-icon { font-size: 22px; }
+.quick-icon { font-size: 22px; color: var(--el-color-primary); }
 .panel-title { font-weight: 600; }
 .chart { height: 300px; }
 .notice { padding: 10px 0; border-bottom: 1px dashed #ebeef5; cursor: pointer; }
@@ -385,4 +385,45 @@ function noticeTarget(notice) {
 .clickable-table :deep(.el-table__row) { cursor: pointer; }
 .class-name { font-weight: 600; font-size: 13px; }
 .class-meta { color: #909399; font-size: 12px; margin-top: 2px; }
+/* ---- 视觉优化（覆盖上方基础样式） ---- */
+.dashboard { gap: 18px; }
+.welcome { position: relative; overflow: hidden; border-radius: 16px; padding: 22px 26px;
+  background: linear-gradient(120deg, #1b2c50 0%, #274d84 55%, #3a63c0 100%);
+  box-shadow: 0 16px 34px rgba(23, 43, 99, 0.2); }
+.welcome::before { content: ''; position: absolute; width: 280px; height: 280px; left: -100px; bottom: -180px;
+  border-radius: 50%; background: radial-gradient(circle, rgba(67, 97, 238, 0.55), transparent 70%); }
+.welcome::after { content: ''; position: absolute; width: 340px; height: 340px; right: -100px; top: -200px;
+  border-radius: 50%; background: radial-gradient(circle, rgba(112, 72, 232, 0.55), transparent 70%); }
+.welcome > * { position: relative; z-index: 1; }
+.welcome h2 { font-size: 22px; letter-spacing: 0.5px; }
+.welcome-right { gap: 10px; }
+.metric-card { position: relative; overflow: hidden; border-radius: 14px; }
+.metric-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: var(--app-gradient); opacity: 0.85; }
+.metric-card.clickable:hover { transform: translateY(-3px); box-shadow: var(--app-shadow-hover); }
+.metric-label { color: var(--app-text-muted); }
+.metric-value { font-size: 27px; letter-spacing: 0.5px;
+  background: linear-gradient(135deg, #2c4bd8, #7048e8);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+:global(html.dark) .metric-value { background: none; color: var(--app-text); }
+.panel { border-radius: 14px; }
+.panel-title { display: flex; align-items: center; gap: 8px; }
+.panel-title::before { content: ''; width: 4px; height: 15px; border-radius: 2px; background: var(--app-gradient); }
+.quick-item { border-color: var(--app-border); color: var(--app-text); border-radius: 12px; }
+.quick-item:hover { border-color: var(--el-color-primary); color: var(--el-color-primary);
+  box-shadow: 0 10px 22px rgba(67, 97, 238, 0.16); }
+.class-row:hover { background: var(--app-hover-bg); }
+.notice:hover .notice-title { color: var(--el-color-primary); }
+/* 贴近头歌风格的浅色欢迎横幅 */
+.welcome { background: linear-gradient(120deg, #e8f0ff 0%, #f4f8ff 55%, #ecf3ff 100%);
+  border: 1px solid #dbe6fb; color: var(--app-text); box-shadow: none; }
+.welcome::before,
+.welcome::after { display: none; }
+.welcome p { color: var(--app-text-secondary); }
+.update-row { color: var(--app-text-muted); }
+.refresh-btn { color: var(--el-color-primary); }
+:global(html.dark) .welcome { background: linear-gradient(120deg, #1b2536 0%, #1e2a3e 55%, #1c2739 100%);
+  border-color: var(--app-border); color: var(--app-text); }
+:global(html.dark) .welcome p,
+:global(html.dark) .update-row { color: var(--app-text-secondary); }
 </style>

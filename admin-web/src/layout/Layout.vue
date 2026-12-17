@@ -10,16 +10,16 @@
       </div>
 
       <div class="role-line">
-        <el-tag :type="roleTagType" effect="dark" size="small">{{ roleText }}</el-tag>
+        <el-tag :type="roleTagType" size="small">{{ roleText }}</el-tag>
         <span class="role-name">{{ auth.user?.realName || auth.user?.username }}</span>
       </div>
 
       <el-menu
         :default-active="$route.path"
         router
-        background-color="#0f1c2e"
-        text-color="#a6adb4"
-        active-text-color="#ffffff"
+        :background-color="isDark ? '#17181c' : '#ffffff'"
+        :text-color="isDark ? '#b9bfcc' : '#4a5568'"
+        :active-text-color="isDark ? '#9db2ff' : '#4361ee'"
         class="menu"
       >
         <el-menu-item index="/dashboard">
@@ -109,7 +109,13 @@
               <el-icon :size="18"><Sunny v-if="isDark" /><Moon v-else /></el-icon>
             </el-button>
           </el-tooltip>
-          <span class="name clickable" @click="$router.push('/profile')">{{ auth.user?.realName || auth.user?.username }}（{{ roleText }}）</span>
+          <div class="user-chip" @click="$router.push('/profile')">
+            <span class="avatar">{{ userInitial }}</span>
+            <div class="user-meta">
+              <span class="name">{{ auth.user?.realName || auth.user?.username }}</span>
+              <span class="role">{{ roleText }}</span>
+            </div>
+          </div>
           <el-button link type="primary" @click="onLogout">退出登录</el-button>
         </div>
       </el-header>
@@ -281,6 +287,10 @@ const roleTagType = computed(() => {
   if (auth.isTeacher) return 'warning'
   return 'success'
 })
+const userInitial = computed(() => {
+  const name = auth.user?.realName || auth.user?.username || 'U'
+  return String(name).slice(0, 1).toUpperCase()
+})
 
 onMounted(() => {
   loadUnread()
@@ -311,20 +321,83 @@ function onLogout() {
 
 <style scoped>
 .layout { height: 100vh; }
-.aside { background: #0f1c2e; overflow-y: auto; }
-.logo { height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 18px; color: #fff; }
-.logo-icon { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, #409eff, #7c4dff);
-  display: flex; align-items: center; justify-content: center; font-weight: 700; }
-.logo-title { font-size: 15px; font-weight: 600; line-height: 1.2; }
-.logo-sub { font-size: 11px; color: #7f8fa4; }
-.role-line { display: flex; align-items: center; gap: 8px; padding: 0 18px 12px; }
-.role-name { color: #cdd6e0; font-size: 12px; }
-.menu { border-right: none; }
+.aside {
+  background: var(--app-aside-bg);
+  border-right: 1px solid var(--app-aside-border);
+  overflow-y: auto;
+  transition: background-color 0.25s ease;
+}
+.aside::-webkit-scrollbar { width: 4px; }
+.logo { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 20px; color: var(--app-text); }
+.logo-icon { width: 38px; height: 38px; border-radius: 12px; background: var(--app-gradient); font-size: 17px;
+  display: flex; align-items: center; justify-content: center; font-weight: 700;
+  box-shadow: 0 8px 18px rgba(67, 97, 238, 0.45); }
+.logo-title { font-size: 15px; font-weight: 700; line-height: 1.2; letter-spacing: 0.5px; color: var(--app-text); }
+.logo-sub { font-size: 11px; color: var(--app-text-muted); margin-top: 2px; }
+.role-line { display: flex; align-items: center; gap: 8px; margin: 0 14px 10px; padding: 8px 12px;
+  border-radius: 8px; background: var(--app-bg); border: 1px solid var(--app-border); }
+.role-name { color: var(--app-text-secondary); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu { border-right: none; padding: 6px 10px 18px; }
+.menu :deep(.el-menu-item),
+.menu :deep(.el-sub-menu__title) {
+  position: relative;
+  height: 42px;
+  line-height: 42px;
+  margin: 2px 0;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+.menu :deep(.el-menu-item:hover),
+.menu :deep(.el-sub-menu__title:hover) {
+  background: var(--menu-hover-bg) !important;
+  color: var(--menu-active-color) !important;
+}
+.menu :deep(.el-menu-item.is-active) {
+  background: var(--menu-active-bg) !important;
+  color: var(--menu-active-color) !important;
+  font-weight: 600;
+  box-shadow: none;
+}
+.menu :deep(.el-menu-item.is-active::before) {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 16px;
+  border-radius: 0 3px 3px 0;
+  background: var(--menu-active-color);
+}
+.menu :deep(.el-sub-menu .el-menu-item) { min-width: 0; }
 .menu-badge { margin-left: 8px; }
-.header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--app-border); background: var(--app-header-bg); }
-.header-main { display: flex; align-items: center; gap: 24px; flex: 1; min-width: 0; }
-.header .title { font-size: 16px; font-weight: 600; white-space: nowrap; color: var(--app-text); }
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-header-bg);
+  box-shadow: 0 1px 4px rgba(20, 34, 66, 0.04);
+}
+.header-main { display: flex; align-items: center; gap: 22px; flex: 1; min-width: 0; }
+.header .title { font-size: 17px; font-weight: 600; white-space: nowrap; color: var(--app-text); }
 .header .search { max-width: 420px; }
+.header .search :deep(.el-input__wrapper) {
+  border-radius: 999px 0 0 999px;
+  background: var(--app-bg);
+  box-shadow: none;
+  border: 1px solid var(--app-border);
+  border-right: none;
+}
+.header .search :deep(.el-input-group__append) {
+  border-radius: 0 999px 999px 0;
+  background: var(--app-bg);
+  border: 1px solid var(--app-border);
+  border-left: none;
+  padding: 0;
+}
+.header .search :deep(.el-input-group__append .el-button) { border-radius: 0 999px 999px 0; border: none; }
 .search-panel { max-height: 60vh; overflow-y: auto; min-height: 80px; }
 .result-group { margin-bottom: 14px; }
 .result-group-title { font-weight: 600; font-size: 13px; color: var(--app-text); margin-bottom: 6px; }
@@ -334,10 +407,18 @@ function onLogout() {
 .result-title { font-size: 13px; color: var(--app-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .result-sub { font-size: 12px; color: var(--app-text-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user { display: flex; align-items: center; gap: 14px; }
-.user .name { color: var(--app-text-secondary); }
-.user .name.clickable { cursor: pointer; }
-.user .name.clickable:hover { color: #409eff; }
+.user-chip { display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 6px; border-radius: 999px;
+  cursor: pointer; transition: background 0.2s; }
+.user-chip:hover { background: var(--app-hover-bg); }
+.user-chip .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--app-gradient); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+.user-meta { display: flex; flex-direction: column; line-height: 1.2; }
+.user-meta .name { font-size: 13px; color: var(--app-text); }
+.user-meta .role { font-size: 11px; color: var(--app-text-muted); margin-top: 2px; }
 .theme-toggle { color: var(--app-text-secondary); }
-.theme-toggle:hover { color: #409eff; }
-.main { background: var(--app-bg); }
+.theme-toggle:hover { color: var(--el-color-primary); }
+.main {
+  padding: 20px 24px;
+  background: var(--app-bg);
+}
 </style>

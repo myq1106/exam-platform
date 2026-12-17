@@ -1,21 +1,43 @@
 <template>
   <div class="login-page">
-    <div class="brand">
-      <div class="logo">智</div>
-      <h1>智学评测 · 在线教学平台</h1>
-      <p>面向高校教学场景的一体化平台，覆盖课程、题库、考试、作业、答疑与学情分析全流程。</p>
-      <ul class="highlights">
-        <li>统一身份认证，按角色进入对应工作空间</li>
-        <li>AI 辅助命题与智能组卷，减轻教师负担</li>
-        <li>全过程学情数据沉淀，支撑精准教学</li>
-      </ul>
-    </div>
+    <span class="bg-grid"></span>
 
-    <el-card class="login-card">
-      <div class="card-head">
-        <h2>账号登录</h2>
-        <p>请使用账号密码或手机/邮箱验证码登录</p>
+    <div class="login-wrap">
+      <div class="brand">
+        <div class="logo-row">
+          <div class="logo-icon">智</div>
+          <div>
+            <div class="logo-title">智学评测平台</div>
+            <div class="logo-sub">ZHIXUE EXAM PLATFORM</div>
+          </div>
+        </div>
+        <h1>让教学与评测更简单</h1>
+        <p>面向高校教学场景的一体化平台，覆盖课程、题库、考试、作业、答疑与学情分析全流程。</p>
+        <ul class="highlights">
+          <li>
+            <div class="feature-icon"><el-icon><Reading /></el-icon></div>
+            <div><b>课程学习</b><span>课时任务与学习进度</span></div>
+          </li>
+          <li>
+            <div class="feature-icon"><el-icon><EditPen /></el-icon></div>
+            <div><b>在线考试</b><span>防作弊与自动判分</span></div>
+          </li>
+          <li>
+            <div class="feature-icon"><el-icon><DataAnalysis /></el-icon></div>
+            <div><b>智能阅卷</b><span>客观题自动批阅</span></div>
+          </li>
+          <li>
+            <div class="feature-icon"><el-icon><TrendCharts /></el-icon></div>
+            <div><b>学情分析</b><span>多维数据可视化报告</span></div>
+          </li>
+        </ul>
       </div>
+
+      <el-card class="login-card">
+        <div class="card-head">
+          <h2>账号登录</h2>
+          <p>请使用账号密码或手机 / 邮箱验证码登录</p>
+        </div>
 
       <div class="mode-tabs">
         <span :class="{ active: loginMode === 'account' }" @click="loginMode = 'account'">账号登录</span>
@@ -136,6 +158,7 @@
         还没有账号？<el-link type="primary" :underline="false" @click="openRegister">立即注册</el-link>
       </div>
     </el-card>
+    </div>
 
     <p class="copyright">© {{ year }} 智学评测平台 · 仅供教学使用</p>
 
@@ -586,31 +609,100 @@ async function onRegisterSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 80px;
-  padding: 40px;
-  background: linear-gradient(135deg, #0f1c2e 0%, #1d3b63 55%, #2b5876 100%);
+  padding: 40px 24px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #eef4ff 0%, #f7faff 45%, #ffffff 100%);
   box-sizing: border-box;
 }
-.brand { color: #fff; max-width: 460px; }
-.logo {
-  width: 56px;
-  height: 56px;
-  line-height: 56px;
-  text-align: center;
-  font-size: 26px;
-  font-weight: 700;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  margin-bottom: 20px;
+html.dark .login-page {
+  background: linear-gradient(180deg, #0e1219 0%, #12151c 50%, #0e1116 100%);
 }
-.brand h1 { font-size: 30px; margin: 0 0 14px; letter-spacing: 1px; }
-.brand p { color: #b9c8da; line-height: 1.9; margin: 0 0 22px; }
-.highlights { margin: 0; padding-left: 18px; color: #d6e2f0; line-height: 2.1; font-size: 14px; }
-.login-card { width: 420px; padding: 12px 20px 6px; border-radius: 12px; }
-.card-head { text-align: center; margin-bottom: 14px; }
-.card-head h2 { margin: 6px 0 6px; font-size: 20px; color: #1f2d3d; }
-.card-head p { margin: 0; color: #909399; font-size: 13px; }
+/* 背景点阵装饰 */
+.bg-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(67, 97, 238, 0.12) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: linear-gradient(180deg, #000 0%, transparent 72%);
+}
+.login-wrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 80px;
+  width: 100%;
+  max-width: 1080px;
+}
+.brand { flex: 1; min-width: 0; color: var(--app-text); }
+.logo-row { display: flex; align-items: center; gap: 12px; margin-bottom: 30px; }
+.logo-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #4361ee, #7048e8);
+  box-shadow: 0 8px 20px rgba(67, 97, 238, 0.28);
+}
+.logo-title { font-size: 17px; font-weight: 700; letter-spacing: 0.5px; color: var(--app-text); }
+.logo-sub { font-size: 10px; color: var(--app-text-muted); letter-spacing: 1.5px; margin-top: 3px; }
+.brand h1 { margin: 0 0 16px; font-size: 34px; line-height: 1.35; letter-spacing: 1px; color: var(--app-text); }
+.brand p { color: var(--app-text-secondary); line-height: 1.9; margin: 0 0 30px; font-size: 14px; }
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.highlights li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--app-panel);
+  border: 1px solid var(--app-border);
+  box-shadow: var(--app-shadow);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.highlights li:hover { transform: translateY(-2px); box-shadow: var(--app-shadow-hover); }
+.feature-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: var(--el-color-primary);
+  background: rgba(67, 97, 238, 0.1);
+}
+.highlights b { display: block; font-size: 14px; color: var(--app-text); margin-bottom: 3px; }
+.highlights span { font-size: 12px; color: var(--app-text-muted); }
+.login-card {
+  position: relative;
+  z-index: 1;
+  width: 400px;
+  flex-shrink: 0;
+  padding: 18px 24px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--app-border);
+  background: var(--app-panel);
+  box-shadow: 0 18px 50px rgba(23, 43, 99, 0.1);
+}
+.card-head { text-align: center; margin: 4px 0 16px; }
+.card-head h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; color: var(--app-text); letter-spacing: 0.5px; }
+.card-head p { margin: 0; color: var(--app-text-muted); font-size: 13px; }
+
 .mode-tabs {
   display: flex;
   gap: 24px;
@@ -676,15 +768,17 @@ async function onRegisterSubmit() {
   left: 0;
   right: 0;
   text-align: center;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--app-text-muted);
   font-size: 12px;
   margin: 0;
 }
 .forgot-tip { margin-bottom: 18px; }
 @media (max-width: 960px) {
-  .login-page { flex-direction: column; gap: 28px; padding: 32px 20px 60px; }
-  .brand { text-align: center; max-width: 420px; }
-  .brand .logo { margin: 0 auto 16px; }
+  .login-page { padding: 32px 20px 60px; align-items: flex-start; }
+  .login-wrap { flex-direction: column; gap: 30px; }
+  .brand { text-align: center; }
+  .logo-row { justify-content: center; margin-bottom: 20px; }
+  .brand h1 { font-size: 26px; }
   .highlights { display: none; }
   .login-card { width: 100%; max-width: 420px; }
 }
