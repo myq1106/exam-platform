@@ -31,7 +31,7 @@
         <div class="stat-label">连续签到</div>
         <div class="stat-value">{{ growth.streakDays ?? 0 }}<span class="unit">天</span></div>
       </el-card>
-      <el-card shadow="never" class="stat-card">
+      <el-card v-if="auth.isStudent" shadow="never" class="stat-card">
         <div class="stat-label">累计学习</div>
         <div class="stat-value">{{ Math.round((duration.totalSeconds || 0) / 60) }}<span class="unit">分钟</span></div>
       </el-card>
@@ -96,10 +96,11 @@ const studentEntries = [
 const visibleEntries = computed(() => studentEntries.filter((item) => item.roles.some((role) => (user.value.roles || []).includes(role))))
 
 onMounted(async () => {
+  // 学习时长与我的班级是学生专属接口，教师/管理员不请求，避免出现 403 提示
   const [points, dur, myClasses] = await Promise.all([
     getMyPointsApi().catch(() => null),
-    getStudyDuration(7).catch(() => null),
-    listMyClasses().catch(() => [])
+    auth.isStudent ? getStudyDuration(7).catch(() => null) : Promise.resolve(null),
+    auth.isStudent ? listMyClasses().catch(() => []) : Promise.resolve([])
   ])
   if (points) growth.value = points
   if (dur) duration.value = dur
