@@ -143,6 +143,7 @@ public class CourseLessonServiceImpl extends ServiceImpl<CourseLessonMapper, Cou
         BeanUtil.copyProperties(lesson, vo);
         if (progress != null) {
             vo.setProgress(progress.getProgress());
+            vo.setPositionSeconds(progress.getPositionSeconds());
             vo.setCompleted(Integer.valueOf(2).equals(progress.getStatus()));
             vo.setLastStudyTime(progress.getLastStudyTime());
         }

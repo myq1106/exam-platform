@@ -46,6 +46,9 @@ public class CourseLessonVO implements Serializable {
     /** 学习进度 0~100（学生视角） */
     private Integer progress;
 
+    /** 上次播放位置（秒，学生视角，用于断点续播） */
+    private Integer positionSeconds;
+
     /** 是否已完成（学生视角） */
     private Boolean completed;
 

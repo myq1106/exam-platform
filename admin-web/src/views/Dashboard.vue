@@ -60,7 +60,7 @@
 
     <el-card v-if="isStudent" shadow="never" class="panel">
       <template #header><span class="panel-title">待参加考试</span></template>
-      <el-table :data="overview.upcoming || []" stripe>
+      <el-table :data="overview.upcoming || []" stripe class="clickable-table" @row-click="onUpcomingClick">
         <el-table-column prop="paperName" label="试卷" min-width="200" />
         <el-table-column label="类型" width="90">
           <template #default="{ row }">{{ PAPER_TYPE_MAP[row.paperType] || '-' }}</template>
@@ -76,7 +76,7 @@
         </el-table-column>
         <el-table-column label="操作" width="110">
           <template #default="{ row }">
-            <el-button v-if="!row.finished" link type="primary" @click="$router.push(`/exam/${row.id}`)">去考试</el-button>
+            <el-button v-if="!row.finished" link type="primary" @click.stop="$router.push(`/exam/${row.id}`)">去考试</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -87,7 +87,7 @@
         <el-card shadow="never" class="panel">
           <template #header><span class="panel-title">最近考试记录</span></template>
           <el-empty v-if="!overview.recentRecords?.length" description="暂无考试记录" :image-size="70" />
-          <el-table v-else :data="overview.recentRecords" stripe>
+          <el-table v-else :data="overview.recentRecords" stripe class="clickable-table" @row-click="onRecordClick">
             <el-table-column prop="paperName" label="试卷" min-width="180" show-overflow-tooltip />
             <el-table-column prop="studentName" label="学生" width="110" />
             <el-table-column prop="totalScore" label="得分" width="80" />
@@ -106,7 +106,12 @@
         <el-card shadow="never" class="panel">
           <template #header><span class="panel-title">班级概览</span></template>
           <el-empty v-if="!overview.classOverview?.length" description="暂无班级" :image-size="70" />
-          <div v-for="item in overview.classOverview || []" :key="item.id" class="class-row">
+          <div
+            v-for="item in overview.classOverview || []"
+            :key="item.id"
+            class="class-row clickable-row"
+            @click="onClassClick(item)"
+          >
             <div>
               <div class="class-name">{{ item.className }}</div>
               <div class="class-meta">邀请码：{{ item.inviteCode }}<span v-if="item.teacherName"> · {{ item.teacherName }}</span></div>
@@ -280,12 +285,40 @@ const cardRoutes = {
   '课程总数': '/courses',
   '题库题目': '/questions',
   '待审核题目': '/questions',
-  '考试记录': '/papers'
+  '考试记录': '/papers',
+  // 学生端
+  '待完成考试': '/my-exams',
+  '已完成考试': '/my-grades',
+  '待交作业': '/homework',
+  '错题数': '/my-practice?tab=wrong',
+  '未读消息': '/notifications'
 }
 
 function onCard(card) {
   const path = cardRoutes[card.label]
   if (path) router.push(path)
+}
+
+// 底部「最近考试记录」行：学生看成绩详情，教师/管理员直接进入对应试卷的阅卷页
+function onRecordClick(row) {
+  if (!row) return
+  if (isStudent.value) {
+    router.push({ path: '/my-grades', query: row.id ? { recordId: row.id } : {} })
+  } else if (row.paperId) {
+    router.push({ path: '/grading', query: { paperId: row.paperId } })
+  } else {
+    router.push('/grading')
+  }
+}
+
+// 底部「班级概览」行：学生进入我的班级，教师/管理员进入班级管理
+function onClassClick() {
+  router.push(isStudent.value ? '/my-classes' : '/classes')
+}
+
+// 学生「待参加考试」行
+function onUpcomingClick() {
+  router.push('/my-exams')
 }
 
 async function onNotice(notice) {
@@ -298,11 +331,23 @@ async function onNotice(notice) {
       // 已读失败不影响跳转
     }
   }
-  if (String(notice.title || '').includes('待批阅')) {
-    router.push({ path: '/grading', query: notice.bizId ? { paperId: notice.bizId } : {} })
-  } else {
-    router.push('/notifications')
+  router.push(noticeTarget(notice))
+}
+
+// 按通知类型决定跳转目标，与消息页保持一致
+function noticeTarget(notice) {
+  if (String(notice?.title || '').includes('待批阅')) {
+    return { path: '/grading', query: notice.bizId ? { paperId: notice.bizId } : {} }
   }
+  if (notice?.type === 1) {
+    return auth.isStudent ? { path: '/my-exams' } : { path: '/papers' }
+  }
+  if (notice?.type === 2) {
+    return auth.isStudent
+      ? { path: '/my-grades', query: notice.bizId ? { recordId: notice.bizId } : {} }
+      : { path: '/papers' }
+  }
+  return { path: '/notifications' }
 }
 </script>
 
@@ -335,6 +380,9 @@ async function onNotice(notice) {
 .notice-time { color: #b1b3b8; font-size: 11px; margin-top: 3px; }
 .class-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed #ebeef5; }
 .class-row:last-child { border-bottom: none; }
+.clickable-row { cursor: pointer; transition: background 0.2s; }
+.clickable-row:hover { background: #f5f9ff; }
+.clickable-table :deep(.el-table__row) { cursor: pointer; }
 .class-name { font-weight: 600; font-size: 13px; }
 .class-meta { color: #909399; font-size: 12px; margin-top: 2px; }
 </style>

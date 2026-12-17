@@ -420,6 +420,7 @@ CREATE TABLE learning_progress (
     lesson_id       BIGINT   NOT NULL COMMENT '课时 id（course_lesson.id）',
     progress        INT      NOT NULL DEFAULT 0 COMMENT '学习进度 0~100',
     status          INT      NOT NULL DEFAULT 0 COMMENT '状态：0 未开始 1 学习中 2 已完成',
+    position_seconds INT     NOT NULL DEFAULT 0 COMMENT '上次播放位置（秒），用于断点续播',
     last_study_time DATETIME DEFAULT NULL COMMENT '最近学习时间',
     create_time     DATETIME DEFAULT NULL COMMENT '创建时间',
     update_time     DATETIME DEFAULT NULL COMMENT '更新时间',

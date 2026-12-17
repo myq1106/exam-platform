@@ -75,6 +75,12 @@ public class LearningServiceImpl implements LearningService {
         existing.setProgress(newProgress);
         existing.setStatus(newStatus);
         existing.setLastStudyTime(LocalDateTime.now());
+        if (req.getPositionSeconds() != null) {
+            // 记录播放位置，供下次进入课时断点续播；已完成课时保留续播位置 0
+            existing.setPositionSeconds(newStatus == 2 ? 0 : Math.max(0, req.getPositionSeconds()));
+        } else if (existing.getPositionSeconds() == null) {
+            existing.setPositionSeconds(0);
+        }
         if (existing.getId() == null) {
             learningProgressMapper.insert(existing);
         } else {

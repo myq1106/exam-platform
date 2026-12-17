@@ -1,0 +1,102 @@
+/* 全站主题变量：通过 html.dark 切换深色模式，浅色为默认 */
+:root {
+  --app-bg: #f5f7fa;
+  --app-panel: #ffffff;
+  --app-header-bg: #ffffff;
+  --app-text: #303133;
+  --app-text-secondary: #606266;
+  --app-text-muted: #909399;
+  --app-border: #ebeef5;
+  --app-hover-bg: #f5f9ff;
+}
+
+html.dark {
+  --app-bg: #141414;
+  --app-panel: #1d1e1f;
+  --app-header-bg: #1d1e1f;
+  --app-text: #e5eaf3;
+  --app-text-secondary: #cfd3dc;
+  --app-text-muted: #a3a6ad;
+  --app-border: #414243;
+  --app-hover-bg: #1f2d3d;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--app-bg);
+  color: var(--app-text);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+html.dark .el-card {
+  border-color: var(--app-border);
+}
+
+/* ---- 深色模式下覆盖各页面中硬编码的浅色文本 ---- */
+html.dark .metric-value,
+html.dark .quick-item,
+html.dark .task-lesson,
+html.dark .q-title,
+html.dark .result-score,
+html.dark .chapter-name,
+html.dark .article,
+html.dark .class-name,
+html.dark .plan-title,
+html.dark .lesson-name,
+html.dark .lesson-title,
+html.dark .stat-value,
+html.dark .mastery-name,
+html.dark .num,
+html.dark .course-name,
+html.dark .name,
+html.dark .title,
+html.dark .meta-item .value,
+html.dark .score-cell b,
+html.dark .q-table th,
+html.dark .card-head h2,
+html.dark .notice-title {
+  color: var(--app-text);
+}
+
+html.dark .notice-content {
+  color: var(--app-text-secondary);
+}
+
+html.dark .clickable-row:hover,
+html.dark .notice-item:hover {
+  background: var(--app-hover-bg);
+}
+
+/* ---- 深色模式下覆盖硬编码的浅色底 ---- */
+html.dark .q-option,
+html.dark .content,
+html.dark .essay,
+html.dark .requirement,
+html.dark .tabs,
+html.dark .score-board,
+html.dark .q-table th,
+html.dark .captcha-empty {
+  background: #262727;
+}
+
+html.dark .quick-item,
+html.dark .mode-tabs,
+html.dark .channel-tabs span {
+  border-color: var(--app-border);
+}
+
+html.dark .mode-tabs span,
+html.dark .channel-tabs span {
+  color: var(--app-text-secondary);
+}
+
+html.dark .channel-tabs span.active {
+  background: #1d3b63;
+  color: #79bbff;
+}

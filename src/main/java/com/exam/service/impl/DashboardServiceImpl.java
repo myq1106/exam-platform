@@ -272,6 +272,7 @@ public class DashboardServiceImpl implements DashboardService {
         return records.stream().map(record -> {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", record.getId());
+            item.put("paperId", record.getPaperId());
             Paper paper = papers.get(record.getPaperId());
             item.put("paperName", paper == null ? "-" : paper.getPaperName());
             SysUser student = students.get(record.getStudentId());

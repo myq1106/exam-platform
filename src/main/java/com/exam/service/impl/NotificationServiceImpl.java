@@ -17,6 +17,7 @@ import com.exam.mapper.NotificationMapper;
 import com.exam.mapper.PaperClassMapper;
 import com.exam.mapper.SysUserRoleMapper;
 import com.exam.service.NotificationService;
+import com.exam.service.NotificationStreamService;
 import com.exam.service.SysRoleService;
 import com.exam.service.SysUserService;
 import com.exam.util.SecurityUtil;
@@ -46,6 +47,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     private final SysUserService sysUserService;
     private final SysRoleService sysRoleService;
     private final PaperClassMapper paperClassMapper;
+    private final NotificationStreamService notificationStreamService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -77,6 +79,8 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
                     "试卷《" + paper.getPaperName() + "》已发布，请及时完成作答。", 1, paper.getId()));
         }
         saveBatch(notifications);
+        // 落库后即时推送给在线学生（浏览器无需刷新即可看到）
+        notifications.forEach(notificationStreamService::push);
     }
 
     @Override
@@ -86,9 +90,11 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
             return;
         }
         String score = totalScore == null ? "0" : totalScore.stripTrailingZeros().toPlainString();
-        save(build(studentId, "成绩已出炉",
+        Notification notification = build(studentId, "成绩已出炉",
                 "你的《" + Objects.toString(paperName, "试卷") + "》成绩已出炉，总分 " + score + " 分，点击查看详情。",
-                2, recordId));
+                2, recordId);
+        save(notification);
+        notificationStreamService.push(notification);
     }
 
     @Override
@@ -97,7 +103,9 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
         if (userId == null) {
             return;
         }
-        save(build(userId, title, content, type == null ? 3 : type, bizId));
+        Notification notification = build(userId, title, content, type == null ? 3 : type, bizId);
+        save(notification);
+        notificationStreamService.push(notification);
     }
 
     @Override
@@ -118,6 +126,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
                 .map(userId -> build(userId, title, content, 3, null))
                 .toList();
         saveBatch(notifications);
+        notifications.forEach(notificationStreamService::push);
         return notifications.size();
     }
 

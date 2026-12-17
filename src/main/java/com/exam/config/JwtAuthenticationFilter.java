@@ -61,12 +61,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     /**
      * 从请求头解析出 token。
+     * SSE 订阅（EventSource）无法自定义请求头，因此该路径额外支持 token 查询参数。
      */
     private String resolveToken(HttpServletRequest request) {
         String bearerToken = request.getHeader(header);
         if (StrUtil.isNotBlank(bearerToken) && bearerToken.startsWith(tokenPrefix)) {
             // 跳过前缀 + 空格
             return bearerToken.substring(tokenPrefix.length()).trim();
+        }
+        if ("/notification/stream".equals(request.getServletPath())) {
+            String queryToken = request.getParameter("token");
+            if (StrUtil.isNotBlank(queryToken)) {
+                return queryToken.trim();
+            }
         }
         return null;
     }

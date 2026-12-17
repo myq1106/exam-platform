@@ -176,6 +176,9 @@ export const readNotification = (id) => request.post(`/notification/${id}/read`)
 export const readAllNotifications = () => request.post('/notification/read-all')
 export const broadcastNotification = (data) => request.post('/notification/broadcast', data)
 
+// ---------- 全站搜索 ----------
+export const globalSearch = (keyword) => request.get('/search', { params: { keyword } })
+
 // ---------- 操作日志（管理员） ----------
 export const pageOperationLogs = (params) => request.get('/operation-log/page', { params })
 

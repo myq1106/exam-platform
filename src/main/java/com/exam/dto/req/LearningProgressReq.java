@@ -25,4 +25,8 @@ public class LearningProgressReq {
     /** 本次学习时长（秒） */
     @Min(value = 0, message = "学习时长不能为负")
     private Integer watchedSeconds;
+
+    /** 当前播放位置（秒），用于断点续播 */
+    @Min(value = 0, message = "播放位置不能为负")
+    private Integer positionSeconds;
 }

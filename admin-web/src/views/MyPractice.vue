@@ -89,7 +89,7 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   dailyPractice, wrongPractice, chapterPractice, listFavorites, listWrongQuestions,
@@ -98,8 +98,10 @@ import {
 import { QUESTION_TYPE_MAP } from '@/utils/constants'
 
 const router = useRouter()
+const route = useRoute()
 const loading = reactive({ daily: false, wrong: false, chapter: false })
-const activeTab = ref('favorite')
+// 工作台「错题数」指标卡会带 tab=wrong 进入，直接定位到错题列表
+const activeTab = ref(route.query.tab === 'wrong' ? 'wrong' : 'favorite')
 const favorites = ref([])
 const wrongQuestions = ref([])
 

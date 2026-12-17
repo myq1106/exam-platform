@@ -17,11 +17,15 @@
           :src="lesson.videoUrl"
           class="video"
           controls
+          @loadedmetadata="onLoadedMetadata"
           @timeupdate="onTimeUpdate"
           @ended="onEnded"
         ></video>
         <el-empty v-else description="该课时暂未上传视频" />
-        <div class="video-tip">已观看 {{ watchedText }}，看完后点击下方「标记完成」即可记录学习进度。</div>
+        <div class="video-tip">
+          <span v-if="resumedAt">已从上次位置 {{ resumeText }} 继续播放 · </span>
+          已观看 {{ watchedText }}，看完后点击下方「标记完成」即可记录学习进度。
+        </div>
       </el-card>
 
       <el-card v-else shadow="never" class="article-card">
@@ -59,14 +63,19 @@ const loading = ref(false)
 const submitting = ref(false)
 const watchedSeconds = ref(0)
 const reportedSeconds = ref(0)
+const videoRef = ref(null)
+const resumedAt = ref(0)
 let timer = null
 
-const watchedText = computed(() => {
-  const seconds = Math.round(watchedSeconds.value)
+const watchedText = computed(() => formatSeconds(watchedSeconds.value))
+const resumeText = computed(() => formatSeconds(resumedAt.value))
+
+function formatSeconds(value) {
+  const seconds = Math.max(0, Math.round(value || 0))
   const m = Math.floor(seconds / 60)
   const s = seconds % 60
   return `${m} 分 ${s} 秒`
-})
+}
 
 onMounted(async () => {
   await load()
@@ -85,6 +94,21 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+/**
+ * 视频元数据加载完成后，跳转到上次观看位置，实现断点续播。
+ */
+function onLoadedMetadata(e) {
+  const video = e.target
+  const saved = Number(lesson.value?.positionSeconds || 0)
+  if (!video || lesson.value?.completed || saved < 5) return
+  if (video.duration && saved >= video.duration - 5) return
+  video.currentTime = saved
+  resumedAt.value = saved
+  watchedSeconds.value = saved
+  reportedSeconds.value = saved
+  ElMessage.info(`已从上次观看位置 ${formatSeconds(saved)} 继续播放`)
 }
 
 function onTimeUpdate(e) {
@@ -108,9 +132,10 @@ async function reportWatch() {
     ? Math.min(99, Math.round((seconds / lesson.value.duration) * 100))
     : Math.min(99, Math.round((seconds / 300) * 100))
   try {
-    await reportLearningProgress({ lessonId: lesson.value.id, progress, watchedSeconds: delta })
+    await reportLearningProgress({ lessonId: lesson.value.id, progress, watchedSeconds: delta, positionSeconds: seconds })
     reportedSeconds.value = seconds
     lesson.value.progress = progress
+    lesson.value.positionSeconds = seconds
   } catch (e) {
     // 上报失败不打断学习，下次定时重试
   }
@@ -122,9 +147,10 @@ async function complete() {
   try {
     const seconds = Math.round(watchedSeconds.value)
     const watched = seconds > 0 ? seconds : (lesson.value.duration || 0)
-    await reportLearningProgress({ lessonId: lesson.value.id, progress: 100, watchedSeconds: watched })
+    await reportLearningProgress({ lessonId: lesson.value.id, progress: 100, watchedSeconds: watched, positionSeconds: 0 })
     lesson.value.completed = true
     lesson.value.progress = 100
+    lesson.value.positionSeconds = 0
     ElMessage.success('已完成本课时')
   } finally {
     submitting.value = false

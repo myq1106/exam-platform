@@ -68,11 +68,12 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { pageMyRecords, getMyRecordDetail } from '@/api'
 import { QUESTION_TYPE_MAP, RECORD_STATUS_MAP } from '@/utils/constants'
 
 const router = useRouter()
+const route = useRoute()
 
 const list = ref([])
 const total = ref(0)
@@ -83,7 +84,17 @@ const pageSize = ref(10)
 const detailVisible = ref(false)
 const detail = ref(null)
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  // 从通知 / 工作台带 recordId 进入时自动展开对应作答详情
+  if (route.query.recordId) {
+    try {
+      await openDetailById(route.query.recordId)
+    } catch (e) {
+      // 记录不存在时保留列表页
+    }
+  }
+})
 
 async function load() {
   loading.value = true
@@ -103,6 +114,11 @@ function search() {
 
 async function openDetail(row) {
   detail.value = await getMyRecordDetail(row.id)
+  detailVisible.value = true
+}
+
+async function openDetailById(recordId) {
+  detail.value = await getMyRecordDetail(recordId)
   detailVisible.value = true
 }
 

@@ -89,8 +89,26 @@
 
     <el-container>
       <el-header class="header">
-        <div class="title">{{ $route.meta.title || '' }}</div>
+        <div class="header-main">
+          <div class="title">{{ $route.meta.title || '' }}</div>
+          <el-input
+            v-model="keyword"
+            class="search"
+            placeholder="全站搜索：课程 / 试卷 / 题目 / 通知"
+            clearable
+            @keyup.enter="doSearch"
+            @clear="searchGroups = []"
+          >
+            <template #prefix><el-icon><Search /></el-icon></template>
+            <template #append><el-button @click="doSearch">搜索</el-button></template>
+          </el-input>
+        </div>
         <div class="user">
+          <el-tooltip :content="isDark ? '切换到浅色模式' : '切换到深色模式'" placement="bottom">
+            <el-button link class="theme-toggle" @click="toggleTheme">
+              <el-icon :size="18"><Sunny v-if="isDark" /><Moon v-else /></el-icon>
+            </el-button>
+          </el-tooltip>
           <span class="name clickable" @click="$router.push('/profile')">{{ auth.user?.realName || auth.user?.username }}（{{ roleText }}）</span>
           <el-button link type="primary" @click="onLogout">退出登录</el-button>
         </div>
@@ -100,20 +118,157 @@
       </el-main>
     </el-container>
   </el-container>
+
+  <el-dialog v-model="searchVisible" title="全站搜索结果" width="640px" destroy-on-close>
+    <div v-loading="searching" class="search-panel">
+      <el-empty v-if="!searching && !searchGroups.length" description="没有找到相关内容" :image-size="70" />
+      <div v-for="group in searchGroups" :key="group.key" class="result-group">
+        <div class="result-group-title">
+          {{ group.label }}<span class="result-count">{{ group.items.length }}</span>
+        </div>
+        <div
+          v-for="item in group.items"
+          :key="group.key + '-' + item.id"
+          class="result-item"
+          @click="goResult(item)"
+        >
+          <div class="result-title">{{ item.title }}</div>
+          <div v-if="item.subtitle" class="result-sub">{{ item.subtitle }}</div>
+        </div>
+      </div>
+    </div>
+  </el-dialog>
+
   <AiAssistant v-if="auth.isLogin" />
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElNotification } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { unreadCountApi } from '@/api'
+import { unreadCountApi, globalSearch, readNotification } from '@/api'
 import AiAssistant from '@/components/AiAssistant.vue'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const unread = ref(0)
+
+// ---------- 黑白主题切换 ----------
+const isDark = ref(document.documentElement.classList.contains('dark'))
+
+function toggleTheme() {
+  isDark.value = !isDark.value
+  document.documentElement.classList.toggle('dark', isDark.value)
+  localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
+}
+
+// ---------- 全站搜索 ----------
+const keyword = ref('')
+const searchVisible = ref(false)
+const searching = ref(false)
+const searchGroups = ref([])
+
+async function doSearch() {
+  const kw = keyword.value.trim()
+  if (!kw) return ElMessage.warning('请输入搜索关键词')
+  searchVisible.value = true
+  searching.value = true
+  try {
+    searchGroups.value = (await globalSearch(kw)) || []
+  } catch (e) {
+    searchGroups.value = []
+  } finally {
+    searching.value = false
+  }
+}
+
+function goResult(item) {
+  searchVisible.value = false
+  if (item?.path) router.push(item.path)
+}
+
+// ---------- 消息实时推送（SSE） ----------
+let eventSource = null
+let reconnectTimer = null
+
+function connectRealtime() {
+  const token = localStorage.getItem('token')
+  if (!token || !auth.isLogin) return
+  disconnectRealtime()
+  try {
+    eventSource = new EventSource(`/api/notification/stream?token=${encodeURIComponent(token)}`)
+  } catch (e) {
+    scheduleReconnect()
+    return
+  }
+  eventSource.addEventListener('notification', (event) => {
+    let data = null
+    try {
+      data = JSON.parse(event.data)
+    } catch (e) {
+      return
+    }
+    showRealtimeNotification(data)
+  })
+  eventSource.onerror = () => {
+    disconnectRealtime()
+    scheduleReconnect()
+  }
+}
+
+function scheduleReconnect() {
+  if (reconnectTimer || !auth.isLogin) return
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null
+    connectRealtime()
+  }, 10000)
+}
+
+function disconnectRealtime() {
+  if (eventSource) {
+    eventSource.close()
+    eventSource = null
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+}
+
+function showRealtimeNotification(data) {
+  loadUnread()
+  ElNotification({
+    title: data.title || '新消息',
+    message: data.content || '',
+    type: data.type === 2 ? 'success' : data.type === 1 ? 'warning' : 'info',
+    duration: 8000,
+    position: 'bottom-right',
+    onClick: () => onRealtimeClick(data)
+  })
+}
+
+/** 点击实时弹窗：标记已读并按通知类型跳转 */
+async function onRealtimeClick(data) {
+  try {
+    if (data.id) await readNotification(data.id)
+  } catch (e) {
+    // 已读失败不阻断跳转
+  }
+  window.dispatchEvent(new Event('unread-changed'))
+  if (String(data.title || '').includes('待批阅')) {
+    router.push({ path: '/grading', query: data.bizId ? { paperId: data.bizId } : {} })
+  } else if (data.type === 1) {
+    router.push(auth.isStudent ? '/my-exams' : '/papers')
+  } else if (data.type === 2) {
+    router.push(auth.isStudent
+      ? { path: '/my-grades', query: data.bizId ? { recordId: data.bizId } : {} }
+      : '/papers')
+  } else {
+    router.push('/notifications')
+  }
+}
 
 const roleText = computed(() => {
   if (auth.isAdmin) return '管理员'
@@ -131,8 +286,12 @@ onMounted(() => {
   loadUnread()
   // 消息页标记已读后立即刷新侧边栏红点，无需切换路由
   window.addEventListener('unread-changed', loadUnread)
+  connectRealtime()
 })
-onBeforeUnmount(() => window.removeEventListener('unread-changed', loadUnread))
+onBeforeUnmount(() => {
+  window.removeEventListener('unread-changed', loadUnread)
+  disconnectRealtime()
+})
 watch(() => route.path, loadUnread)
 
 async function loadUnread() {
@@ -162,11 +321,23 @@ function onLogout() {
 .role-name { color: #cdd6e0; font-size: 12px; }
 .menu { border-right: none; }
 .menu-badge { margin-left: 8px; }
-.header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #eee; background: #fff; }
-.header .title { font-size: 16px; font-weight: 600; }
+.header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--app-border); background: var(--app-header-bg); }
+.header-main { display: flex; align-items: center; gap: 24px; flex: 1; min-width: 0; }
+.header .title { font-size: 16px; font-weight: 600; white-space: nowrap; color: var(--app-text); }
+.header .search { max-width: 420px; }
+.search-panel { max-height: 60vh; overflow-y: auto; min-height: 80px; }
+.result-group { margin-bottom: 14px; }
+.result-group-title { font-weight: 600; font-size: 13px; color: var(--app-text); margin-bottom: 6px; }
+.result-count { margin-left: 6px; color: var(--app-text-muted); font-weight: 400; }
+.result-item { padding: 8px 10px; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
+.result-item:hover { background: var(--app-hover-bg); }
+.result-title { font-size: 13px; color: var(--app-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-sub { font-size: 12px; color: var(--app-text-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user { display: flex; align-items: center; gap: 14px; }
-.user .name { color: #555; }
+.user .name { color: var(--app-text-secondary); }
 .user .name.clickable { cursor: pointer; }
 .user .name.clickable:hover { color: #409eff; }
-.main { background: #f5f7fa; }
+.theme-toggle { color: var(--app-text-secondary); }
+.theme-toggle:hover { color: #409eff; }
+.main { background: var(--app-bg); }
 </style>

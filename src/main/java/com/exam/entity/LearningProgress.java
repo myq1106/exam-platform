@@ -38,6 +38,9 @@ public class LearningProgress implements Serializable {
     /** 状态：0 未开始 1 学习中 2 已完成 */
     private Integer status;
 
+    /** 上次播放位置（秒），用于视频断点续播 */
+    private Integer positionSeconds;
+
     /** 最近学习时间 */
     private LocalDateTime lastStudyTime;
 
