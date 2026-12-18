@@ -28,10 +28,7 @@
         </el-table-column>
         <el-table-column label="操作" width="110">
           <template #default="{ row }">
-            <el-button v-if="noticeTarget(row)" link type="primary" @click.stop="goTarget(row)">
-              {{ isGradingNotice(row) ? '去批阅' : '查看' }}
-            </el-button>
-            <span v-else class="muted">-</span>
+            <el-button link type="primary" @click.stop="goTarget(row)">查看</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -76,6 +73,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { pageNotifications, unreadCountApi, readNotification, readAllNotifications, broadcastNotification } from '@/api'
 import { NOTIFICATION_TYPE_MAP, NOTIFICATION_TYPE_TAG } from '@/utils/constants'
+import { notificationTarget } from '@/utils/notification'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -121,31 +119,6 @@ function formatTime(time) {
   return String(time).replace('T', ' ').slice(0, 19)
 }
 
-function isGradingNotice(row) {
-  return String(row?.title || '').includes('待批阅')
-}
-
-/**
- * 按通知类型解析跳转目标：
- * 1 考试发布 → 学生「我的考试」/ 教师「试卷管理」；2 成绩出炉 → 学生「我的成绩」；3 系统消息不跳转。
- * 标题含「待批阅」统一进入阅卷页并带上试卷 id。
- */
-function noticeTarget(row) {
-  if (!row) return null
-  if (isGradingNotice(row)) {
-    return { path: '/grading', query: row.bizId ? { paperId: row.bizId } : {} }
-  }
-  if (row.type === 1) {
-    return auth.isStudent ? { path: '/my-exams' } : { path: '/papers' }
-  }
-  if (row.type === 2) {
-    return auth.isStudent
-      ? { path: '/my-grades', query: row.bizId ? { recordId: row.bizId } : {} }
-      : { path: '/papers' }
-  }
-  return null
-}
-
 function notifyUnreadChanged() {
   window.dispatchEvent(new Event('unread-changed'))
 }
@@ -165,8 +138,7 @@ async function onRowClick(row) {
 
 async function goTarget(row) {
   await markRead(row)
-  const target = noticeTarget(row)
-  if (target) router.push(target)
+  router.push(notificationTarget(row, auth.isStudent))
 }
 
 async function onReadAll() {

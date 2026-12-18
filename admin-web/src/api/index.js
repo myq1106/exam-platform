@@ -8,6 +8,8 @@ export const registerApi = (data) => request.post('/auth/register', data)
 export const getCaptchaApi = () => request.get('/auth/captcha')
 export const resetPasswordApi = (data) => request.post('/auth/reset-password', data)
 export const getMeApi = () => request.get('/auth/me')
+export const changePasswordApi = (data) => request.post('/auth/password/change', data)
+export const bindContactApi = (data) => request.post('/auth/contact/bind', data)
 
 // ---------- 用户管理（管理员） ----------
 export const pageUsers = (params) => request.get('/sys/user/page', { params })
@@ -99,7 +101,7 @@ export const gradeHomeworkSubmission = (id, submissionId, data) =>
 export const pageDiscussions = (params) => request.get('/discussion/page', { params })
 export const getDiscussionDetail = (id) => request.get(`/discussion/${id}`)
 export const createDiscussion = (data) => request.post('/discussion/create', data)
-export const replyDiscussion = (id, content) => request.post(`/discussion/${id}/reply`, { content })
+export const replyDiscussion = (id, data) => request.post(`/discussion/${id}/reply`, data)
 export const resolveDiscussion = (id) => request.post(`/discussion/${id}/resolve`)
 export const deleteDiscussion = (id) => request.delete(`/discussion/${id}`)
 

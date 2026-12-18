@@ -12,7 +12,6 @@
             <el-radio-button :value="14">近 14 天</el-radio-button>
             <el-radio-button :value="30">近 30 天</el-radio-button>
           </el-radio-group>
-          <el-button type="primary" size="small" @click="startRecommend">智能推荐练习</el-button>
         </div>
       </div>
     </el-card>
@@ -81,9 +80,8 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
-import { chapterPractice, getStudentReport, getStudentTrend, recommendPractice } from '@/api'
+import { chapterPractice, getStudentReport, getStudentTrend } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -133,12 +131,12 @@ function renderChart() {
   if (!chart) chart = echarts.init(trendRef.value)
   chart.setOption({
     tooltip: { trigger: 'axis' },
-    legend: { data: ['平均分', '作答次数'], right: 10 },
-    grid: { left: 40, right: 40, top: 40, bottom: 30 },
+    legend: { top: 0, right: 10, data: ['平均分', '作答次数'] },
+    grid: { left: 56, right: 56, top: 48, bottom: 32 },
     xAxis: { type: 'category', data: trend.value.map((i) => i.date) },
     yAxis: [
-      { type: 'value', name: '平均分', max: 100 },
-      { type: 'value', name: '次数' }
+      { type: 'value', name: '平均分', min: 0, max: 100, nameTextStyle: { padding: [0, 0, 0, -10] } },
+      { type: 'value', name: '次数', position: 'right', minInterval: 1, splitLine: { show: false }, nameTextStyle: { padding: [0, -10, 0, 0] } }
     ],
     series: [
       {
@@ -174,15 +172,6 @@ function barColor(rate) {
 async function startChapter(item) {
   const detail = await chapterPractice({ knowledgeId: item.knowledgeId, count: 5 })
   router.push(`/exam/${detail.id}?practice=1`)
-}
-
-async function startRecommend() {
-  try {
-    const detail = await recommendPractice()
-    router.push(`/exam/${detail.id}?practice=1`)
-  } catch (e) {
-    ElMessage.warning('暂无推荐题目，请先完成一些练习')
-  }
 }
 </script>
 

@@ -28,6 +28,15 @@ public class DiscussionReplyVO implements Serializable {
     /** 角色 */
     private String roleName;
 
+    /** 父回复 id（楼中楼），直接回复主题时为空 */
+    private Long parentId;
+
+    /** 被回复用户 id */
+    private Long replyToUserId;
+
+    /** 被回复用户姓名 */
+    private String replyToName;
+
     /** 内容 */
     private String content;
 

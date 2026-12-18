@@ -111,18 +111,39 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionMapper, Discuss
         if (discussion == null) {
             throw new BusinessException("答疑主题不存在");
         }
+        // 楼中楼：指定父回复时校验其属于当前主题
+        DiscussionReply parent = null;
+        if (req.getParentId() != null) {
+            parent = discussionReplyMapper.selectById(req.getParentId());
+            if (parent == null || !id.equals(parent.getDiscussionId())) {
+                throw new BusinessException("被回复的内容不存在");
+            }
+        }
+
+        Long currentUserId = SecurityUtil.getCurrentUserId();
         DiscussionReply reply = new DiscussionReply();
         reply.setDiscussionId(id);
-        reply.setUserId(SecurityUtil.getCurrentUserId());
+        reply.setUserId(currentUserId);
         reply.setContent(req.getContent());
+        reply.setParentId(parent == null ? null : parent.getId());
+        reply.setReplyToUserId(parent == null ? discussion.getUserId() : parent.getUserId());
         discussionReplyMapper.insert(reply);
 
         discussion.setReplyCount((discussion.getReplyCount() == null ? 0 : discussion.getReplyCount()) + 1);
         discussion.setUpdateTime(LocalDateTime.now());
         updateById(discussion);
 
-        Long currentUserId = SecurityUtil.getCurrentUserId();
-        if (!currentUserId.equals(discussion.getUserId())) {
+        // 优先通知被回复人；若直接回复主题则通知主题发布者
+        Long targetUserId = reply.getReplyToUserId();
+        if (targetUserId != null && !targetUserId.equals(currentUserId)) {
+            notificationService.notifyUser(targetUserId,
+                    parent == null ? "答疑有新回复" : "答疑有人回复了你",
+                    (parent == null ? "你发起的「" : "你在「") + discussion.getTitle()
+                            + "」中的回复有新回复，点击查看。", 3, discussion.getId());
+        }
+        // 楼中楼回复时，主题发布者若不是被回复人也一并通知
+        if (parent != null && !discussion.getUserId().equals(currentUserId)
+                && !discussion.getUserId().equals(targetUserId)) {
             notificationService.notifyUser(discussion.getUserId(), "答疑有新回复",
                     "你发起的「" + discussion.getTitle() + "」有新的回复，点击查看。", 3, discussion.getId());
         }
@@ -135,7 +156,10 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionMapper, Discuss
         if (discussion == null) {
             throw new BusinessException("答疑主题不存在");
         }
-        checkManagePermission(discussion);
+        // 只有发布者本人可以标记已解决，教师和管理员均无此权限
+        if (!SecurityUtil.getCurrentUserId().equals(discussion.getUserId())) {
+            throw new BusinessException(Result.CODE_FORBIDDEN, "只能标记自己发起的答疑");
+        }
         discussion.setStatus(1);
         discussion.setUpdateTime(LocalDateTime.now());
         updateById(discussion);
@@ -148,17 +172,18 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionMapper, Discuss
         if (discussion == null) {
             throw new BusinessException("答疑主题不存在");
         }
-        checkManagePermission(discussion);
+        // 发布者本人或管理员可删除，教师只能查看
+        checkDeletePermission(discussion);
         discussionReplyMapper.delete(new LambdaQueryWrapper<DiscussionReply>()
                 .eq(DiscussionReply::getDiscussionId, id));
         removeById(id);
     }
 
-    private void checkManagePermission(Discussion discussion) {
+    private void checkDeletePermission(Discussion discussion) {
         LoginUser loginUser = SecurityUtil.getLoginUser();
-        boolean manage = hasRole(loginUser, "ADMIN") || hasRole(loginUser, "TEACHER");
-        if (!manage && !loginUser.getUserId().equals(discussion.getUserId())) {
-            throw new BusinessException(Result.CODE_FORBIDDEN, "只能操作自己发起的答疑");
+        boolean admin = hasRole(loginUser, "ADMIN");
+        if (!admin && !loginUser.getUserId().equals(discussion.getUserId())) {
+            throw new BusinessException(Result.CODE_FORBIDDEN, "只能删除自己发起的答疑");
         }
     }
 
@@ -182,7 +207,10 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionMapper, Discuss
                             .eq(DiscussionReply::getDiscussionId, discussion.getId())
                             .orderByAsc(DiscussionReply::getCreateTime)
                             .orderByAsc(DiscussionReply::getId));
-            Map<Long, SysUser> replyUsers = loadUsers(replies.stream().map(DiscussionReply::getUserId).toList());
+            Map<Long, SysUser> replyUsers = loadUsers(replies.stream()
+                    .flatMap(reply -> java.util.stream.Stream.of(reply.getUserId(), reply.getReplyToUserId()))
+                    .filter(java.util.Objects::nonNull)
+                    .toList());
             vo.setReplies(replies.stream().map(reply -> {
                 DiscussionReplyVO replyVO = new DiscussionReplyVO();
                 BeanUtil.copyProperties(reply, replyVO);
@@ -191,6 +219,10 @@ public class DiscussionServiceImpl extends ServiceImpl<DiscussionMapper, Discuss
                     replyVO.setUsername(replyUser.getUsername());
                     replyVO.setRealName(StrUtil.blankToDefault(replyUser.getRealName(), replyUser.getUsername()));
                     replyVO.setRoleName(roleNameOf(replyUser.getId()));
+                }
+                SysUser replyToUser = reply.getReplyToUserId() == null ? null : replyUsers.get(reply.getReplyToUserId());
+                if (replyToUser != null) {
+                    replyVO.setReplyToName(StrUtil.blankToDefault(replyToUser.getRealName(), replyToUser.getUsername()));
                 }
                 return replyVO;
             }).toList());

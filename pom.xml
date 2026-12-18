@@ -46,6 +46,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- 邮件：邮箱验证码真实发送 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Redis（可选，默认关闭；开启后用于学情统计缓存） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

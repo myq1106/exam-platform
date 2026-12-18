@@ -29,6 +29,12 @@ public class DiscussionReply implements Serializable {
     /** 回复人 id */
     private Long userId;
 
+    /** 父回复 id（楼中楼），直接回复主题时为空 */
+    private Long parentId;
+
+    /** 被回复用户 id */
+    private Long replyToUserId;
+
     /** 回复内容 */
     private String content;
 

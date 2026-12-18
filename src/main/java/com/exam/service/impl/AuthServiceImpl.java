@@ -5,6 +5,8 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.exam.dto.LoginUser;
 import com.exam.dto.req.AuthCodeSendReq;
+import com.exam.dto.req.BindContactReq;
+import com.exam.dto.req.ChangePasswordReq;
 import com.exam.dto.req.CodeLoginReq;
 import com.exam.dto.req.LoginReq;
 import com.exam.dto.req.PasswordForgotReq;
@@ -127,6 +129,13 @@ public class AuthServiceImpl implements AuthService {
             if (!matchesContact(user, channel, target)) {
                 throw new BusinessException("手机号或邮箱与账号不匹配");
             }
+        } else if ("BIND".equals(scene)) {
+            // 绑定场景需已登录，且目标不能被其他账号占用
+            Long userId = SecurityUtil.getCurrentUserId();
+            SysUser bound = findByChannel(channel, target);
+            if (bound != null && !bound.getId().equals(userId)) {
+                throw new BusinessException("该" + ("SMS".equals(channel) ? "手机号" : "邮箱") + "已被其他账号绑定");
+            }
         } else {
             throw new BusinessException("不支持的验证场景");
         }
@@ -203,6 +212,56 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public UserVO getCurrentUser() {
         return toUserVO(SecurityUtil.getLoginUser());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void changePassword(ChangePasswordReq req) {
+        SysUser user = sysUserMapper.selectById(SecurityUtil.getCurrentUserId());
+        if (user == null) {
+            throw new BusinessException("账号不存在");
+        }
+        if (!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
+            throw new BusinessException("原密码不正确");
+        }
+        if (req.getOldPassword().equals(req.getNewPassword())) {
+            throw new BusinessException("新密码不能与原密码相同");
+        }
+        user.setPassword(passwordEncoder.encode(req.getNewPassword()));
+        sysUserMapper.updateById(user);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public UserVO bindContact(BindContactReq req) {
+        String channel = normalizeChannel(req.getChannel());
+        String target = StrUtil.trim(req.getTarget());
+        validateTarget(channel, target);
+
+        Long userId = SecurityUtil.getCurrentUserId();
+        SysUser other = findByChannel(channel, target);
+        if (other != null && !other.getId().equals(userId)) {
+            throw new BusinessException("该" + ("SMS".equals(channel) ? "手机号" : "邮箱") + "已被其他账号绑定");
+        }
+        // 验证码校验通过后才允许绑定
+        authCodeService.verify("BIND", channel, target, req.getCode());
+
+        SysUser user = sysUserMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("账号不存在");
+        }
+        if ("SMS".equals(channel)) {
+            user.setPhone(target);
+        } else {
+            user.setEmail(target);
+        }
+        sysUserMapper.updateById(user);
+
+        // 同步安全上下文中的用户信息，保证返回最新资料
+        LoginUser loginUser = SecurityUtil.getLoginUser();
+        loginUser.getUser().setPhone(user.getPhone());
+        loginUser.getUser().setEmail(user.getEmail());
+        return toUserVO(loginUser);
     }
 
     /**

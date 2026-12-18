@@ -415,8 +415,9 @@ async function onCopy(row) {
 .toolbar { display: flex; gap: 10px; margin-bottom: 16px; }
 .pagination { margin-top: 16px; justify-content: flex-end; }
 .question-picker { width: 100%; }
-.counts { display: flex; gap: 16px; align-items: center; }
-.counts span { display: flex; align-items: center; gap: 6px; }
+.counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.counts span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.counts :deep(.el-input-number) { width: 100%; min-width: 0; }
 .question-item { border: 1px solid #ebeef5; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
 .q-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .q-title .score { color: #909399; font-size: 13px; white-space: nowrap; }

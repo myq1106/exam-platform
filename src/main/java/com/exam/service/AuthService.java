@@ -1,6 +1,8 @@
 package com.exam.service;
 
 import com.exam.dto.req.AuthCodeSendReq;
+import com.exam.dto.req.BindContactReq;
+import com.exam.dto.req.ChangePasswordReq;
 import com.exam.dto.req.CodeLoginReq;
 import com.exam.dto.req.LoginReq;
 import com.exam.dto.req.PasswordForgotReq;
@@ -58,4 +60,19 @@ public interface AuthService {
      * 获取当前登录用户信息。
      */
     UserVO getCurrentUser();
+
+    /**
+     * 修改当前账号密码。
+     *
+     * @param req 原密码 + 新密码
+     */
+    void changePassword(ChangePasswordReq req);
+
+    /**
+     * 绑定/更换当前账号的手机号或邮箱。
+     *
+     * @param req 绑定方式、目标与验证码
+     * @return 更新后的用户信息
+     */
+    UserVO bindContact(BindContactReq req);
 }

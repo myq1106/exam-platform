@@ -339,10 +339,13 @@ CREATE TABLE discussion_reply (
     id            BIGINT   NOT NULL AUTO_INCREMENT COMMENT '回复 id',
     discussion_id BIGINT   NOT NULL COMMENT '主题 id',
     user_id       BIGINT   NOT NULL COMMENT '回复人 id',
+    parent_id     BIGINT   DEFAULT NULL COMMENT '父回复 id（楼中楼），直接回复主题时为空',
+    reply_to_user_id BIGINT DEFAULT NULL COMMENT '被回复用户 id',
     content       TEXT     NOT NULL COMMENT '回复内容',
     create_time   DATETIME DEFAULT NULL COMMENT '回复时间',
     PRIMARY KEY (id),
-    KEY idx_discussion_id (discussion_id)
+    KEY idx_discussion_id (discussion_id),
+    KEY idx_parent_id (parent_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '答疑回复表';
 
 -- ---------------------------------------------------------------------

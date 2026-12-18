@@ -100,7 +100,8 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void notifyUser(Long userId, String title, String content, Integer type, Long bizId) {
-        if (userId == null) {
+        // 接收人必须为有效用户，避免因误传班级 id、0 等造成通知越权可见
+        if (userId == null || userId <= 0) {
             return;
         }
         Notification notification = build(userId, title, content, type == null ? 3 : type, bizId);

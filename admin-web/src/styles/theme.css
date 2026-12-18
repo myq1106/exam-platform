@@ -26,6 +26,10 @@
   --menu-hover-bg: rgba(67, 97, 238, 0.06);
   --menu-active-bg: rgba(67, 97, 238, 0.1);
   --menu-active-color: #4361ee;
+  /* 工作台欢迎横幅与指标数字（随明暗主题切换） */
+  --app-hero-bg: linear-gradient(120deg, #e8f0ff 0%, #f4f8ff 55%, #ecf3ff 100%);
+  --app-hero-border: #dbe6fb;
+  --app-metric-bg: linear-gradient(135deg, #2c4bd8, #7048e8);
 }
 
 html.dark {
@@ -45,6 +49,9 @@ html.dark {
   --menu-hover-bg: rgba(255, 255, 255, 0.06);
   --menu-active-bg: rgba(99, 125, 255, 0.18);
   --menu-active-color: #9db2ff;
+  --app-hero-bg: linear-gradient(120deg, #1b2536 0%, #1e2a3e 55%, #1c2739 100%);
+  --app-hero-border: #2b2d34;
+  --app-metric-bg: linear-gradient(135deg, #9db2ff, #c3a9ff);
 }
 
 html,

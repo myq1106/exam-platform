@@ -132,6 +132,7 @@ import * as echarts from 'echarts'
 import { useAuthStore } from '@/stores/auth'
 import { getDashboardOverview, dailyPractice, readNotification } from '@/api'
 import { PAPER_TYPE_MAP, RECORD_STATUS_MAP } from '@/utils/constants'
+import { notificationTarget } from '@/utils/notification'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -238,12 +239,12 @@ function renderChart() {
   const scores = trend.map((item) => Number(item.avgScore || 0))
   chart.setOption({
     tooltip: { trigger: 'axis' },
-    legend: { data: ['考试次数', '平均分'], right: 10 },
-    grid: { left: 40, right: 40, top: 40, bottom: 30 },
+    legend: { top: 0, right: 10, data: ['考试次数', '平均分'] },
+    grid: { left: 56, right: 56, top: 48, bottom: 32 },
     xAxis: { type: 'category', data: dates },
     yAxis: [
-      { type: 'value', name: '次数', minInterval: 1 },
-      { type: 'value', name: '分数', max: 100 }
+      { type: 'value', name: '次数', minInterval: 1, nameTextStyle: { padding: [0, 0, 0, -10] } },
+      { type: 'value', name: '分数', min: 0, max: 100, position: 'right', splitLine: { show: false }, nameTextStyle: { padding: [0, -10, 0, 0] } }
     ],
     series: [
       { name: '考试次数', type: 'bar', barWidth: 18, itemStyle: { color: '#409eff', borderRadius: [4, 4, 0, 0] }, data: attempts },
@@ -336,18 +337,7 @@ async function onNotice(notice) {
 
 // 按通知类型决定跳转目标，与消息页保持一致
 function noticeTarget(notice) {
-  if (String(notice?.title || '').includes('待批阅')) {
-    return { path: '/grading', query: notice.bizId ? { paperId: notice.bizId } : {} }
-  }
-  if (notice?.type === 1) {
-    return auth.isStudent ? { path: '/my-exams' } : { path: '/papers' }
-  }
-  if (notice?.type === 2) {
-    return auth.isStudent
-      ? { path: '/my-grades', query: notice.bizId ? { recordId: notice.bizId } : {} }
-      : { path: '/papers' }
-  }
-  return { path: '/notifications' }
+  return notificationTarget(notice, auth.isStudent)
 }
 </script>
 
@@ -373,18 +363,18 @@ function noticeTarget(notice) {
 .quick-icon { font-size: 22px; color: var(--el-color-primary); }
 .panel-title { font-weight: 600; }
 .chart { height: 300px; }
-.notice { padding: 10px 0; border-bottom: 1px dashed #ebeef5; cursor: pointer; }
+.notice { padding: 10px 0; border-bottom: 1px dashed var(--app-border); cursor: pointer; }
 .notice:last-child { border-bottom: none; }
-.notice-title { font-weight: 600; font-size: 13px; margin-bottom: 3px; }
-.notice-content { color: #606266; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notice-time { color: #b1b3b8; font-size: 11px; margin-top: 3px; }
-.class-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed #ebeef5; }
+.notice-title { font-weight: 600; font-size: 13px; margin-bottom: 3px; color: var(--app-text); }
+.notice-content { color: var(--app-text-secondary); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice-time { color: var(--app-text-muted); font-size: 11px; margin-top: 3px; }
+.class-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed var(--app-border); }
 .class-row:last-child { border-bottom: none; }
 .clickable-row { cursor: pointer; transition: background 0.2s; }
-.clickable-row:hover { background: #f5f9ff; }
+.clickable-row:hover { background: var(--app-hover-bg); }
 .clickable-table :deep(.el-table__row) { cursor: pointer; }
-.class-name { font-weight: 600; font-size: 13px; }
-.class-meta { color: #909399; font-size: 12px; margin-top: 2px; }
+.class-name { font-weight: 600; font-size: 13px; color: var(--app-text); }
+.class-meta { color: var(--app-text-secondary); font-size: 12px; margin-top: 2px; }
 /* ---- 视觉优化（覆盖上方基础样式） ---- */
 .dashboard { gap: 18px; }
 .welcome { position: relative; overflow: hidden; border-radius: 16px; padding: 22px 26px;
@@ -403,9 +393,8 @@ function noticeTarget(notice) {
 .metric-card.clickable:hover { transform: translateY(-3px); box-shadow: var(--app-shadow-hover); }
 .metric-label { color: var(--app-text-muted); }
 .metric-value { font-size: 27px; letter-spacing: 0.5px;
-  background: linear-gradient(135deg, #2c4bd8, #7048e8);
+  background: var(--app-metric-bg);
   -webkit-background-clip: text; background-clip: text; color: transparent; }
-:global(html.dark) .metric-value { background: none; color: var(--app-text); }
 .panel { border-radius: 14px; }
 .panel-title { display: flex; align-items: center; gap: 8px; }
 .panel-title::before { content: ''; width: 4px; height: 15px; border-radius: 2px; background: var(--app-gradient); }
@@ -414,16 +403,13 @@ function noticeTarget(notice) {
   box-shadow: 0 10px 22px rgba(67, 97, 238, 0.16); }
 .class-row:hover { background: var(--app-hover-bg); }
 .notice:hover .notice-title { color: var(--el-color-primary); }
-/* 贴近头歌风格的浅色欢迎横幅 */
-.welcome { background: linear-gradient(120deg, #e8f0ff 0%, #f4f8ff 55%, #ecf3ff 100%);
-  border: 1px solid #dbe6fb; color: var(--app-text); box-shadow: none; }
+/* 欢迎横幅：颜色全部走主题变量，明暗模式自动切换 */
+.welcome { background: var(--app-hero-bg);
+  border: 1px solid var(--app-hero-border); color: var(--app-text); box-shadow: none; }
 .welcome::before,
 .welcome::after { display: none; }
-.welcome p { color: var(--app-text-secondary); }
-.update-row { color: var(--app-text-muted); }
+.welcome h2 { color: var(--app-text); }
+.welcome p,
+.update-row { color: var(--app-text-secondary); }
 .refresh-btn { color: var(--el-color-primary); }
-:global(html.dark) .welcome { background: linear-gradient(120deg, #1b2536 0%, #1e2a3e 55%, #1c2739 100%);
-  border-color: var(--app-border); color: var(--app-text); }
-:global(html.dark) .welcome p,
-:global(html.dark) .update-row { color: var(--app-text-secondary); }
 </style>

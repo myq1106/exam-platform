@@ -1,6 +1,8 @@
 package com.exam.controller;
 
 import com.exam.dto.req.AuthCodeSendReq;
+import com.exam.dto.req.BindContactReq;
+import com.exam.dto.req.ChangePasswordReq;
 import com.exam.dto.req.CodeLoginReq;
 import com.exam.dto.req.LoginReq;
 import com.exam.dto.req.PasswordForgotReq;
@@ -15,6 +17,7 @@ import com.exam.vo.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -99,6 +102,27 @@ public class AuthController {
     @GetMapping("/me")
     public Result<UserVO> me() {
         return Result.success(authService.getCurrentUser());
+    }
+
+    /**
+     * 修改当前账号密码。
+     */
+    @Operation(summary = "修改密码")
+    @PreAuthorize("isAuthenticated()")
+    @PostMapping("/password/change")
+    public Result<Void> changePassword(@Validated @RequestBody ChangePasswordReq req) {
+        authService.changePassword(req);
+        return Result.success();
+    }
+
+    /**
+     * 绑定或更换手机号/邮箱（需验证码）。
+     */
+    @Operation(summary = "绑定手机号/邮箱")
+    @PreAuthorize("isAuthenticated()")
+    @PostMapping("/contact/bind")
+    public Result<UserVO> bindContact(@Validated @RequestBody BindContactReq req) {
+        return Result.success(authService.bindContact(req));
     }
 
     /**

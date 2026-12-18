@@ -5,8 +5,12 @@ import cn.hutool.core.util.StrUtil;
 import com.exam.exception.BusinessException;
 import com.exam.service.AuthCodeService;
 import com.exam.vo.CodeSendVO;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -15,13 +19,14 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 手机/邮箱验证码实现。
  *
- * <p>当前项目未接入短信网关与 SMTP 服务器，验证码默认以“开发模式”返回给前端展示；
- * 接入真实通道后只需替换 {@link #deliver} 方法即可。</p>
+ * <p>邮箱验证码通过 SMTP 真实发送（需在 application.properties 配置 spring.mail.*）；
+ * 短信网关尚未接入，仍以开发模式返回验证码。</p>
  *
  * @author exam
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class AuthCodeServiceImpl implements AuthCodeService {
 
     /** 验证码有效期：5 分钟 */
@@ -32,9 +37,19 @@ public class AuthCodeServiceImpl implements AuthCodeService {
 
     private final Map<String, CodeEntry> store = new ConcurrentHashMap<>();
 
-    /** 开发模式：验证码随响应返回，便于没有短信/邮件通道时演示 */
+    private final ObjectProvider<JavaMailSender> mailSenderProvider;
+
+    /** 开发模式：通道未配置时验证码随响应返回，便于演示 */
     @Value("${exam.auth.code-debug:true}")
     private boolean debug;
+
+    /** 发件人地址 */
+    @Value("${exam.mail.from:}")
+    private String mailFrom;
+
+    /** SMTP 登录账号，用于判断邮件通道是否已配置 */
+    @Value("${spring.mail.username:}")
+    private String mailUsername;
 
     @Override
     public CodeSendVO send(String scene, String channel, String target) {
@@ -49,15 +64,18 @@ public class AuthCodeServiceImpl implements AuthCodeService {
         }
 
         String code = RandomUtil.randomNumbers(6);
+        // 先投递，投递成功后再落库，避免发送失败仍可使用验证码
+        boolean delivered = deliver(channel, target, code);
+        if (!delivered && !debug) {
+            throw new BusinessException("验证码发送失败：短信/邮件通道尚未配置");
+        }
         store.put(key, new CodeEntry(code, now + EXPIRE_MILLIS, now));
 
         String masked = mask(channel, target);
-        deliver(channel, target, code);
-
         CodeSendVO vo = new CodeSendVO();
         vo.setMessage(("EMAIL".equals(channel) ? "验证码已发送至邮箱 " : "验证码已发送至手机 ") + masked);
         vo.setExpireSeconds(EXPIRE_MILLIS / 1000);
-        if (debug) {
+        if (!delivered) {
             vo.setDebugCode(code);
         }
         return vo;
@@ -84,11 +102,33 @@ public class AuthCodeServiceImpl implements AuthCodeService {
     }
 
     /**
-     * 验证码投递。当前为开发模式：仅记录日志，由前端提示验证码。
-     * 接入短信网关 / SMTP 后在此实现真实发送。
+     * 验证码投递：邮箱走 SMTP 真实发送，短信暂为开发模式（仅记录日志）。
+     *
+     * @return true 表示已通过真实通道发送
      */
-    private void deliver(String channel, String target, String code) {
-        log.info("[验证码] channel={}, target={}, code={}", channel, mask(channel, target), debug ? code : "******");
+    private boolean deliver(String channel, String target, String code) {
+        if (!"EMAIL".equals(channel)) {
+            log.info("[验证码] 短信通道未接入，开发模式输出：target={}, code={}", mask(channel, target), code);
+            return false;
+        }
+        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
+        if (mailSender == null || StrUtil.isBlank(mailUsername) || StrUtil.isBlank(mailFrom)) {
+            log.info("[验证码] 邮件通道未配置，开发模式输出：target={}, code={}", mask(channel, target), code);
+            return false;
+        }
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(mailFrom);
+            message.setTo(target);
+            message.setSubject("智学评测平台验证码");
+            message.setText("你的验证码是：" + code + "，5 分钟内有效。若非本人操作请忽略本邮件。");
+            mailSender.send(message);
+            log.info("[验证码] 邮件已发送：target={}", mask(channel, target));
+            return true;
+        } catch (Exception e) {
+            log.error("[验证码] 邮件发送失败：target={}", mask(channel, target), e);
+            throw new BusinessException("验证码邮件发送失败，请稍后重试");
+        }
     }
 
     private String key(String scene, String channel, String target) {

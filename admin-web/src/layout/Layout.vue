@@ -154,6 +154,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElNotification } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { unreadCountApi, globalSearch, readNotification } from '@/api'
+import { notificationTarget } from '@/utils/notification'
 import AiAssistant from '@/components/AiAssistant.vue'
 
 const route = useRoute()
@@ -263,17 +264,7 @@ async function onRealtimeClick(data) {
     // 已读失败不阻断跳转
   }
   window.dispatchEvent(new Event('unread-changed'))
-  if (String(data.title || '').includes('待批阅')) {
-    router.push({ path: '/grading', query: data.bizId ? { paperId: data.bizId } : {} })
-  } else if (data.type === 1) {
-    router.push(auth.isStudent ? '/my-exams' : '/papers')
-  } else if (data.type === 2) {
-    router.push(auth.isStudent
-      ? { path: '/my-grades', query: data.bizId ? { recordId: data.bizId } : {} }
-      : '/papers')
-  } else {
-    router.push('/notifications')
-  }
+  router.push(notificationTarget(data, auth.isStudent))
 }
 
 const roleText = computed(() => {
@@ -381,8 +372,8 @@ function onLogout() {
   box-shadow: 0 1px 4px rgba(20, 34, 66, 0.04);
 }
 .header-main { display: flex; align-items: center; gap: 22px; flex: 1; min-width: 0; }
-.header .title { font-size: 17px; font-weight: 600; white-space: nowrap; color: var(--app-text); }
-.header .search { max-width: 420px; }
+.header .title { font-size: 17px; font-weight: 600; white-space: nowrap; color: var(--app-text); flex-shrink: 0; }
+.header .search { flex: 0 1 420px; min-width: 280px; }
 .header .search :deep(.el-input__wrapper) {
   border-radius: 999px 0 0 999px;
   background: var(--app-bg);
@@ -396,8 +387,18 @@ function onLogout() {
   border: 1px solid var(--app-border);
   border-left: none;
   padding: 0;
+  overflow: visible;
 }
-.header .search :deep(.el-input-group__append .el-button) { border-radius: 0 999px 999px 0; border: none; }
+.header .search :deep(.el-input-group__append .el-button) {
+  border-radius: 0 999px 999px 0;
+  border: none;
+  padding: 0 18px;
+  min-width: 76px;
+  height: 100%;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .search-panel { max-height: 60vh; overflow-y: auto; min-height: 80px; }
 .result-group { margin-bottom: 14px; }
 .result-group-title { font-weight: 600; font-size: 13px; color: var(--app-text); margin-bottom: 6px; }
